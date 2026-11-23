@@ -101,6 +101,27 @@ class OutputProtectionTest extends TestCase
         $this->assertStringEndsWith(' input.html ' . $output, $pdf->getLastCommand());
     }
 
+    public function testOutputDirectoryCreatedByAConcurrentProcessIsAccepted(): void
+    {
+        $pdf = new class extends PdfSpy {
+            protected function mkdir(string $pathname): bool
+            {
+                // Another process wins the race: the directory appears, our own mkdir() fails.
+                \mkdir($pathname);
+
+                return false;
+            }
+        };
+        $output = $this->directory . '/race/document.pdf';
+        try {
+            $pdf->generate('input.html', $output);
+            $this->assertFileExists($output);
+        } finally {
+            @\unlink($output);
+            @\rmdir(\dirname($output));
+        }
+    }
+
     public function testOverwriteMustBeExplicit(): void
     {
         $pdf = $this->createGenerator('success');

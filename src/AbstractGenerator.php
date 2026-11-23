@@ -369,7 +369,8 @@ abstract class AbstractGenerator implements GeneratorInterface, LoggerAwareInter
             if (false === $overwrite) {
                 throw new FileAlreadyExistsException(\sprintf('The output file \'%s\' already exists.', $filename));
             }
-        } elseif (!$this->isDir($directory) && !$this->mkdir($directory)) {
+        } elseif (!$this->isDir($directory) && !@$this->mkdir($directory) && !$this->isDir($directory)) {
+            // The last check accepts a directory another process created in the meantime.
             throw new \RuntimeException(\sprintf('The output file\'s directory \'%s\' could not be created.', $directory));
         }
     }
@@ -837,6 +838,8 @@ abstract class AbstractGenerator implements GeneratorInterface, LoggerAwareInter
 
     /**
      * Wrapper for the "is_dir" function.
+     *
+     * @phpstan-impure the answer changes when another process creates the directory
      */
     protected function isDir(string $filename): bool
     {
