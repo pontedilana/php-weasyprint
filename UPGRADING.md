@@ -46,6 +46,16 @@ throws an `InvalidArgumentException`.
 - `format` / `resolution`: WeasyPrint only produces PDF since version 53; there is no
   replacement. Remove them from your option arrays.
 
+The `info` and `version` options have been removed as well, with the same
+`InvalidArgumentException`. With these flags WeasyPrint prints the requested
+information and exits without writing a PDF, so a generation using them always
+failed. Use the new methods to read that information:
+
+```php
+$pdf->getVersion(); // "70.0", usable with version_compare()
+$pdf->getInfo();    // system, WeasyPrint, Python and library versions
+```
+
 `optimize-size` remains accepted for compatibility with WeasyPrint 60. It was
 deprecated in WeasyPrint 59 and removed in WeasyPrint 61. For newer versions,
 use `optimize-images` for image optimization.

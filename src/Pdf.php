@@ -80,6 +80,51 @@ class Pdf extends AbstractGenerator
     }
 
     /**
+     * Returns the WeasyPrint version number, e.g. "70.0", in a form suitable
+     * for version_compare().
+     *
+     * @throws \RuntimeException if the binary is not executable, the process fails or its output holds no version number
+     */
+    public function getVersion(): string
+    {
+        $output = $this->getBinaryOutput('--version');
+        if (1 !== \preg_match('/\d+\.\d+\S*/', $output, $matches)) {
+            throw new \RuntimeException(\sprintf("Could not read the WeasyPrint version from '%s'.", $output));
+        }
+
+        return $matches[0];
+    }
+
+    /**
+     * Returns the output of `weasyprint --info`: system, WeasyPrint, Python and
+     * library versions, one per line.
+     *
+     * @throws \RuntimeException if the binary is not executable or the process fails
+     */
+    public function getInfo(): string
+    {
+        return $this->getBinaryOutput('--info');
+    }
+
+    /**
+     * Runs the binary with a flag that prints information and exits without
+     * generating a document.
+     */
+    private function getBinaryOutput(string $flag): string
+    {
+        $binary = $this->getBinary();
+        if (null === $binary) {
+            throw new \LogicException('You must define a binary prior to conversion.');
+        }
+
+        $command = $this->getEscapedBinary($binary) . ' ' . $flag;
+        [$status, $stdout, $stderr] = $this->executeCommand([$binary, $flag]);
+        $this->checkProcessStatus($status, $stdout, $stderr, $command);
+
+        return \trim($stdout);
+    }
+
+    /**
      * @param array<string, bool|int|string|array|null> $options
      *
      * @return array<string, bool|int|string|array|null>
@@ -226,11 +271,9 @@ class Pdf extends AbstractGenerator
             'attachment-relationship' => null, // added in WeasyPrint 68.0
             'xmp-metadata' => null, // added in WeasyPrint 68.0
             'optimize-size' => null, // deprecated in WeasyPrint 59, removed in 61; repeatable
-            'info' => null,
             'quiet' => null,
             'verbose' => null,
             'debug' => null,
-            'version' => null,
             'no-http-redirects' => null,
             'fail-on-http-errors' => null,
         ]);

@@ -87,6 +87,14 @@ $pdf->setOption('pdf-variant', PdfVariant::PdfA3b);
 $pdf->setOption('pdf-version', PdfVersion::Pdf17);
 ```
 
+### WeasyPrint version and system information
+
+```php
+$pdf = new Pdf('/usr/local/bin/weasyprint');
+echo $pdf->getVersion(); // "70.0", usable with version_compare()
+echo $pdf->getInfo();    // output of `weasyprint --info`
+```
+
 ### Allowed URL schemes
 
 Options that accept URLs (e.g. `attachment`) may be fetched server-side by the library.

@@ -8,11 +8,13 @@ and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.
 ### Added
 - Backed enums `Enum\PdfVariant`, `Enum\MediaType` and `Enum\PdfVersion` for the most common option values; `setOption()`/`setOptions()` and per-call options now accept a `BackedEnum` and convert it to its scalar value. `WeasyPrintOptionValues` derives its allow-list from `PdfVariant` (`PdfVersion` is a convenience only — WeasyPrint does not constrain `pdf-version`)
 - New `buildCommandArray()` and `checkBinary()` protected methods on `AbstractGenerator`
+- New `Pdf::getVersion()` method returning the WeasyPrint version number (e.g. `70.0`, usable with `version_compare()`) and `Pdf::getInfo()` method returning the output of `weasyprint --info`
 
 ### Removed
 - **[BC break]** Drop support for PHP 7.4, 8.0, 8.1 and 8.2; the minimum required version is now PHP 8.3
 - **[BC break]** Drop support for Symfony 5.4 (end of life); supported `symfony/process` versions are now 6.4, 7.4 and 8.0
 - **[BC break]** Remove the deprecated WeasyPrint options `format` and `resolution`, which are no longer supported by WeasyPrint 60+ (PNG output and these options were removed upstream). Setting them now throws an `InvalidArgumentException`
+- **[BC break]** Remove the `info` and `version` options: WeasyPrint prints the requested information and exits without writing a PDF, so every generation using them failed. Setting them now throws an `InvalidArgumentException`; use the new `Pdf::getInfo()` and `Pdf::getVersion()` methods instead
 
 ### Changed
 - **[BC break]** Make `temporaryFiles` private; use `getTemporaryFiles()` to inspect a snapshot of the generator's temporary file paths.

@@ -130,6 +130,52 @@ class PdfTest extends TestCase
         $this->assertSame($before, \ini_get('default_socket_timeout'));
     }
 
+    public function testVersionAndInfoReturnTheBinaryOutput(): void
+    {
+        $pdf = new class(\PHP_BINARY) extends Pdf {
+            /** @var list<list<string>> */
+            public array $commands = [];
+
+            protected function executeCommand(array $command): array
+            {
+                $this->commands[] = $command;
+
+                return [0, "WeasyPrint version 70.0\n", ''];
+            }
+        };
+
+        $this->assertSame('70.0', $pdf->getVersion());
+        $this->assertSame('WeasyPrint version 70.0', $pdf->getInfo());
+        $this->assertSame([[\PHP_BINARY, '--version'], [\PHP_BINARY, '--info']], $pdf->commands);
+    }
+
+    public function testVersionFailsWhenTheOutputHoldsNoVersionNumber(): void
+    {
+        $pdf = new class(\PHP_BINARY) extends Pdf {
+            protected function executeCommand(array $command): array
+            {
+                return [0, 'not a version', ''];
+            }
+        };
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage("Could not read the WeasyPrint version from 'not a version'.");
+        $pdf->getVersion();
+    }
+
+    public function testVersionFailsWhenTheProcessFails(): void
+    {
+        $pdf = new class(\PHP_BINARY) extends Pdf {
+            protected function executeCommand(array $command): array
+            {
+                return [1, '', 'boom'];
+            }
+        };
+
+        $this->expectException(\RuntimeException::class);
+        $pdf->getVersion();
+    }
+
     #[DataProvider('disabledOptionValues')]
     public function testPerCallOptionsCanDisableInstanceOptions(bool|array|null $disabled): void
     {
@@ -216,8 +262,8 @@ class PdfTest extends TestCase
                 '/' . $q . 'emptyBinary' . $q . ' --pdf-variant ' . $q . 'pdf\/ua-1' . $q . ' --dpi 300 --timeout 60 --srgb ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
             ],
             '9 - new boolean options' => [
-                ['no-http-redirects' => true, 'fail-on-http-errors' => true, 'verbose' => true, 'debug' => true, 'info' => true, 'version' => true],
-                '/' . $q . 'emptyBinary' . $q . ' --timeout \d* --info --verbose --debug --version --no-http-redirects --fail-on-http-errors ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
+                ['no-http-redirects' => true, 'fail-on-http-errors' => true, 'verbose' => true, 'debug' => true],
+                '/' . $q . 'emptyBinary' . $q . ' --timeout \d* --verbose --debug --no-http-redirects --fail-on-http-errors ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
             ],
             '10 - output intent option' => [
                 ['output-intent' => 'device-cmyk'],

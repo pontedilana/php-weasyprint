@@ -13,16 +13,13 @@ use Symfony\Component\Process\Process;
 class PdfTest extends TestCase
 {
     private Pdf $pdf;
-    private string $version;
+    private string $binary;
 
     protected function setUp(): void
     {
         $binary = \getenv('WEASYPRINT_BINARY');
         $this->assertNotFalse($binary, 'Set WEASYPRINT_BINARY to the executable path.');
-        $process = new Process([$binary, '--version']);
-        $process->mustRun();
-        $this->assertSame(1, \preg_match('/WeasyPrint version (\d+\.\d+)/', $process->getOutput(), $matches));
-        $this->version = $matches[1];
+        $this->binary = $binary;
         $this->pdf = new Pdf($binary);
         $this->pdf->setTimeout(30);
     }
@@ -32,6 +29,16 @@ class PdfTest extends TestCase
         if (isset($this->pdf)) {
             $this->pdf->removeTemporaryFiles();
         }
+    }
+
+    public function testVersionAndInfoComeFromTheBinary(): void
+    {
+        // Read the raw output independently, so getVersion() is not checked against itself.
+        $process = new Process([$this->binary, '--version']);
+        $process->mustRun();
+
+        $this->assertSame('WeasyPrint version ' . $this->pdf->getVersion(), \trim($process->getOutput()));
+        $this->assertStringContainsString('Pango version', $this->pdf->getInfo());
     }
 
     public function testGenerateWithEnumsNumericOptionsAndAttachments(): void
@@ -67,7 +74,7 @@ class PdfTest extends TestCase
 
     public function testGenerateWithVersionSpecificOptions(): void
     {
-        $options = \version_compare($this->version, '69.0', '>=')
+        $options = \version_compare($this->pdf->getVersion(), '69.0', '>=')
             ? ['output-intent' => 'srgb']
             : ['optimize-size' => ['fonts', 'images']];
         $output = $this->pdf->getOutputFromHtml('<!doctype html><p>Version-specific options</p>', $options);
