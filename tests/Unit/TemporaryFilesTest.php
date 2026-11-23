@@ -156,6 +156,18 @@ class TemporaryFilesTest extends TestCase
         $this->assertSame([], $pdf->getTemporaryFiles());
     }
 
+    public function testTemporaryFilesAreReadableByTheOwnerOnly(): void
+    {
+        if ('Windows' === \PHP_OS_FAMILY) {
+            $this->markTestSkipped('POSIX permissions are not available on Windows.');
+        }
+        $pdf = new PdfSpy();
+        $pdf->setTemporaryFolder($this->directory . '/first');
+        $file = $this->createFile($pdf, 'confidential');
+
+        $this->assertSame(0600, \fileperms($file) & 0777);
+    }
+
     public function testCleanupRetriesFailedDeletions(): void
     {
         $pdf = new class extends Pdf {

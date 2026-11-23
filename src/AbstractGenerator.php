@@ -556,6 +556,7 @@ abstract class AbstractGenerator implements GeneratorInterface, LoggerAwareInter
         if (false === $handle) {
             throw new \RuntimeException(\sprintf("Unable to create temporary file: %s\n", $filename));
         }
+        @\chmod($filename, 0600);
         $existingFiles = $this->getTemporaryFiles();
         $this->temporaryFiles[$filename] = $directory;
         try {
