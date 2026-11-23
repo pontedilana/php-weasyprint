@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.
 - Preserve existing output files when overwriting fails; generate to a sibling temporary file and replace the destination only after process and output checks succeed.
 - Preserve per-call `null`, `false` and empty-array option overrides without restoring instance defaults or creating empty attachments and stylesheets.
 - Reject every non-zero process exit code with `RuntimeException`, including failures with empty stderr; a non-empty partial output file is no longer returned as a successful result.
+- Keep the permissions of an existing output file when it is overwritten; the replacement was created with the default permissions, which could make a restricted file world-readable.
 - Create temporary HTML, output and option files with `0600` permissions, so other local users cannot read them in a shared temporary folder. A WeasyPrint binary that runs as a different user (e.g. a `sudo` or container wrapper) can no longer read them.
 - Pass `file://` output destinations to WeasyPrint as plain paths; WeasyPrint read the scheme as part of the filename and failed.
 - Throw `CouldNotReadFileContentException` when an attachment URL cannot be read, instead of continuing with an empty attachment when PHP warnings are not converted to exceptions.

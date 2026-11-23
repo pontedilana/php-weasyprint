@@ -79,6 +79,19 @@ class OutputProtectionTest extends TestCase
         return ['local path' => [false], 'file URL' => [true]];
     }
 
+    public function testOverwriteKeepsThePermissionsOfTheReplacedFile(): void
+    {
+        if ('Windows' === \PHP_OS_FAMILY) {
+            $this->markTestSkipped('POSIX permissions are not available on Windows.');
+        }
+        \chmod($this->output, 0640);
+        $this->createGenerator('success')->generate('input.html', $this->output, [], true);
+        \clearstatcache();
+
+        $this->assertSame('replacement', \file_get_contents($this->output));
+        $this->assertSame(0640, \fileperms($this->output) & 0777);
+    }
+
     public function testFileUrlOutputReachesTheBinaryAsAPlainPath(): void
     {
         $pdf = new PdfSpy();

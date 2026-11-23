@@ -136,8 +136,14 @@ abstract class AbstractGenerator implements GeneratorInterface, LoggerAwareInter
                 [$status, $stdout, $stderr] = $this->executeCommand($commandArray);
                 $this->checkProcessStatus($status, $stdout, $stderr, $command);
                 $this->checkOutput($renderOutput, $command);
-                if (null !== $temporaryOutput && !@\rename($temporaryOutput, $output)) {
-                    throw new \RuntimeException(\sprintf("Could not replace the output file '%s'.", $output));
+                if (null !== $temporaryOutput) {
+                    $permissions = @\fileperms($output);
+                    if (false !== $permissions) {
+                        @\chmod($temporaryOutput, $permissions & 0777);
+                    }
+                    if (!@\rename($temporaryOutput, $output)) {
+                        throw new \RuntimeException(\sprintf("Could not replace the output file '%s'.", $output));
+                    }
                 }
             } catch (\Exception $e) {
                 $this->logger->error(\sprintf('An error happened while generating "%s".', $output), [
@@ -379,6 +385,7 @@ abstract class AbstractGenerator implements GeneratorInterface, LoggerAwareInter
             throw new \RuntimeException(\sprintf("Could not create a temporary output file in '%s'.", \dirname($output)));
         }
         \fclose($handle);
+        @\chmod($filename, 0600);
 
         return $filename;
     }
