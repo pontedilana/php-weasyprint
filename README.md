@@ -186,6 +186,13 @@ Disabling the internal timeout in those cases avoids conflicts with higher-level
 > $pdf->setOption('timeout', null);
 > ```
 
+A `timeout` passed as a per-call option applies to that call only, again to both
+limits (and to attachment URL downloads):
+
+```php
+$pdf->getOutput('https://example.com/large-report', ['timeout' => 60]);
+```
+
 ## Differences with Snappy
 
 Although PhpWeasyPrint and Snappy are interchangeable, there are a couple of differences between the two, due to WeasyPrint CLI API:

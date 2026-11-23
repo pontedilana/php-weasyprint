@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.
 ### Added
 - Backed enums `Enum\PdfVariant`, `Enum\MediaType` and `Enum\PdfVersion` for the most common option values; `setOption()`/`setOptions()` and per-call options now accept a `BackedEnum` and convert it to its scalar value. `WeasyPrintOptionValues` derives its allow-list from `PdfVariant` (`PdfVersion` is a convenience only — WeasyPrint does not constrain `pdf-version`)
 - New `buildCommandArray()` and `checkBinary()` protected methods on `AbstractGenerator`
+- New `AbstractGenerator::getTimeout()` method returning the process timeout
 - New `Pdf::getVersion()` method returning the WeasyPrint version number (e.g. `70.0`, usable with `version_compare()`) and `Pdf::getInfo()` method returning the output of `weasyprint --info`
 
 ### Removed
@@ -35,6 +36,7 @@ and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.
 - Preserve per-call `null`, `false` and empty-array option overrides without restoring instance defaults or creating empty attachments and stylesheets.
 - Reject every non-zero process exit code with `RuntimeException`, including failures with empty stderr; a non-empty partial output file is no longer returned as a successful result.
 - Accept an output directory created by a concurrent process between the existence check and `mkdir()`, instead of failing with "could not be created".
+- Apply a per-call `timeout` option to the process as well, as `setTimeout()` does for the instance; the process was killed at the instance timeout (10 seconds by default) even when the call asked for more. A per-call `null` still disables only the WeasyPrint timeout.
 - Apply the WeasyPrint `timeout` option to attachment URL downloads; they used PHP's `default_socket_timeout` (60 seconds by default) regardless of the configured timeout.
 - Stop probing `stylesheet` and `attachment` values that use a stream wrapper (`ftp://`, `phar://`, ...) with `is_file()`, which connected to the remote host before the scheme allow-list applied. Such values are now always treated as inline content unless their scheme is allowed; `file://` URLs and plain paths keep working.
 - Keep the permissions of an existing output file when it is overwritten; the replacement was created with the default permissions, which could make a restricted file world-readable.

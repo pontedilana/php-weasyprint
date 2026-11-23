@@ -106,6 +106,47 @@ class PdfTest extends TestCase
         ], $pdf->getAttachmentContents());
     }
 
+    public function testPerCallTimeoutAlsoBoundsTheProcess(): void
+    {
+        $pdf = new class extends PdfSpy {
+            /** @var list<int|null> */
+            public array $processTimeouts = [];
+
+            protected function executeCommand(array $command): array
+            {
+                $this->processTimeouts[] = $this->getTimeout();
+
+                return parent::executeCommand($command);
+            }
+        };
+
+        $pdf->getOutputFromHtml('<html></html>', ['timeout' => '60.0']);
+        $pdf->getOutputFromHtml('<html></html>', ['timeout' => null]);
+        $pdf->getOutputFromHtml('<html></html>');
+
+        // null disables only WeasyPrint's timeout: the instance process timeout stays.
+        $this->assertSame([60, 10, 10], $pdf->processTimeouts);
+        $this->assertSame(10, $pdf->getTimeout());
+    }
+
+    public function testPerCallTimeoutIsRestoredWhenGenerationFails(): void
+    {
+        $pdf = new class(\PHP_BINARY) extends Pdf {
+            protected function executeCommand(array $command): array
+            {
+                throw new \RuntimeException('Process failed to start.');
+            }
+        };
+
+        try {
+            $pdf->getOutputFromHtml('<html></html>', ['timeout' => 60]);
+            $this->fail('The process failure must be reported.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Process failed to start.', $exception->getMessage());
+        }
+        $this->assertSame(10, $pdf->getTimeout());
+    }
+
     public function testAttachmentDownloadsAreBoundByTheTimeoutOption(): void
     {
         $pdf = new class extends PdfSpy {

@@ -438,6 +438,14 @@ abstract class AbstractGenerator implements GeneratorInterface, LoggerAwareInter
         return $this;
     }
 
+    /**
+     * Returns the process timeout in seconds, or null when it is disabled.
+     */
+    public function getTimeout(): ?int
+    {
+        return $this->timeout;
+    }
+
     public function disableTimeout(): self
     {
         return $this->setTimeout(null);

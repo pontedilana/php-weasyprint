@@ -48,11 +48,18 @@ class Pdf extends AbstractGenerator
     public function generate(string $input, string $output, array $options = [], bool $overwrite = false): void
     {
         $existingFiles = $this->getTemporaryFiles();
+        $processTimeout = $this->getTimeout();
         try {
+            // A per-call timeout bounds the process too, as setTimeout() does for the instance.
+            $callTimeout = self::toSeconds($options['timeout'] ?? null);
+            if (null !== $callTimeout) {
+                parent::setTimeout($callTimeout);
+            }
             $options = $this->handleOptions($this->mergeOptions($options));
 
             parent::generate($input, $output, $options, $overwrite);
         } finally {
+            parent::setTimeout($processTimeout);
             $this->removeTemporaryFilesAfter($existingFiles);
         }
     }
@@ -190,9 +197,8 @@ class Pdf extends AbstractGenerator
     private function download(string $url, $timeout): string
     {
         // shortcut: default_socket_timeout bounds each read, not the whole download or its size; switch to a stream with a deadline if slow-drip servers matter.
-        $previous = \is_numeric($timeout) && $timeout > 0
-            ? \ini_set('default_socket_timeout', (string)\max(1, (int)$timeout))
-            : false;
+        $seconds = self::toSeconds($timeout);
+        $previous = null !== $seconds ? \ini_set('default_socket_timeout', (string)$seconds) : false;
         try {
             return $this->getFileContents($url);
         } finally {
@@ -200,6 +206,16 @@ class Pdf extends AbstractGenerator
                 \ini_set('default_socket_timeout', $previous);
             }
         }
+    }
+
+    /**
+     * Converts a `timeout` option value to whole seconds; null when it sets no limit.
+     *
+     * @param mixed $timeout
+     */
+    private static function toSeconds($timeout): ?int
+    {
+        return \is_numeric($timeout) && $timeout > 0 ? \max(1, (int)$timeout) : null;
     }
 
     /**
