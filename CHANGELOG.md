@@ -34,6 +34,14 @@ and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.
 - Reject every non-zero process exit code with `RuntimeException`, including failures with empty stderr; a non-empty partial output file is no longer returned as a successful result.
 - Throw `CouldNotReadFileContentException` when an attachment URL cannot be read, instead of continuing with an empty attachment when PHP warnings are not converted to exceptions.
 
+## 2.8.1 - 2026-11-23
+### Security
+- Fix potential shell-command and argument injection through the deprecated `format` option: `buildCommand()` now shell-escapes its value like every other string option (GHSA-5r93-r643-596r)
+
+## 2.8.0 - 2026-11-23
+### Added
+- Support PHP 8.6
+
 ## 2.7.0 - 2026-06-03
 ### Added
 - Support WeasyPrint 69.0 new `--output-intent` option
