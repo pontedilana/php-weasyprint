@@ -106,6 +106,30 @@ class PdfTest extends TestCase
         ], $pdf->getAttachmentContents());
     }
 
+    public function testAttachmentDownloadsAreBoundByTheTimeoutOption(): void
+    {
+        $pdf = new class extends PdfSpy {
+            public ?string $socketTimeout = null;
+
+            protected function getFileContents(string $filename): string
+            {
+                if (\str_starts_with($filename, 'https://')) {
+                    $this->socketTimeout = (string)\ini_get('default_socket_timeout');
+                }
+
+                return parent::getFileContents($filename);
+            }
+        };
+        $before = \ini_get('default_socket_timeout');
+        $pdf->getOutputFromHtml('<html></html>', [
+            'timeout' => 7,
+            'attachment' => 'https://example.test/attachment-one.txt',
+        ]);
+
+        $this->assertSame('7', $pdf->socketTimeout);
+        $this->assertSame($before, \ini_get('default_socket_timeout'));
+    }
+
     #[DataProvider('disabledOptionValues')]
     public function testPerCallOptionsCanDisableInstanceOptions(bool|array|null $disabled): void
     {

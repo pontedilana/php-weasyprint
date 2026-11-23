@@ -93,7 +93,7 @@ class Pdf extends AbstractGenerator
             }
 
             if ('attachment' === $option || 'stylesheet' === $option) {
-                $handledOption = $this->handleArrayOptions($option, $value);
+                $handledOption = $this->handleArrayOptions($option, $value, $options['timeout'] ?? null);
                 if (\count($handledOption) > 0) {
                     $options[$option] = $handledOption;
                 }
@@ -105,10 +105,11 @@ class Pdf extends AbstractGenerator
 
     /**
      * @param mixed $value
+     * @param mixed $timeout The WeasyPrint `timeout` option, applied to attachment downloads as well
      *
      * @return list<string>
      */
-    private function handleArrayOptions(string $option, $value): array
+    private function handleArrayOptions(string $option, $value, $timeout = null): array
     {
         if (!\is_array($value)) {
             $value = [$value];
@@ -122,7 +123,7 @@ class Pdf extends AbstractGenerator
             $saveToTempFile = ($isWrapper || !$this->isFile($item)) && !$this->isOptionUrl($item);
             $fetchUrlContent = 'attachment' === $option && $this->isOptionUrl($item);
             if ($saveToTempFile || $fetchUrlContent) {
-                $fileContent = $fetchUrlContent ? $this->getFileContents($item) : $item;
+                $fileContent = $fetchUrlContent ? $this->download($item, $timeout) : $item;
                 $returnOptions[] = $this->createTemporaryFile(
                     $fileContent,
                     $this->optionsWithContentCheck[$option] ?? 'temp'
@@ -133,6 +134,27 @@ class Pdf extends AbstractGenerator
         }
 
         return $returnOptions;
+    }
+
+    /**
+     * Downloads an option URL within the WeasyPrint `timeout` option, like the
+     * requests WeasyPrint makes itself.
+     *
+     * @param mixed $timeout
+     */
+    private function download(string $url, $timeout): string
+    {
+        // shortcut: default_socket_timeout bounds each read, not the whole download or its size; switch to a stream with a deadline if slow-drip servers matter.
+        $previous = \is_numeric($timeout) && $timeout > 0
+            ? \ini_set('default_socket_timeout', (string)\max(1, (int)$timeout))
+            : false;
+        try {
+            return $this->getFileContents($url);
+        } finally {
+            if (false !== $previous) {
+                \ini_set('default_socket_timeout', $previous);
+            }
+        }
     }
 
     /**
