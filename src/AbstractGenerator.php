@@ -101,6 +101,11 @@ abstract class AbstractGenerator implements GeneratorInterface, LoggerAwareInter
     public function generate(string $input, string $output, array $options = [], bool $overwrite = false): void
     {
         $this->prepareOutput($output, $overwrite);
+        // WeasyPrint takes a plain path: it would read "file://" as part of the filename.
+        // shortcut: Windows "file:///C:/..." URLs become "/C:/...", map the drive letter if they must work.
+        if (0 === \stripos($output, 'file://')) {
+            $output = \substr($output, 7);
+        }
 
         if (null === $this->binary) {
             throw new \LogicException('You must define a binary prior to conversion.');

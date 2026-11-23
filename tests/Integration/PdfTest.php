@@ -55,7 +55,7 @@ class PdfTest extends TestCase
         $this->assertNotFalse($output);
         \file_put_contents($output, 'original');
         try {
-            $this->pdf->generateFromHtml('<!doctype html><p>Replacement</p>', $output, [], true);
+            $this->pdf->generateFromHtml('<!doctype html><p>Replacement</p>', 'file://' . $output, [], true);
             $contents = \file_get_contents($output);
             $this->assertNotFalse($contents);
             $this->assertStringStartsWith('%PDF-', $contents);

@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Pontedilana\PhpWeasyPrint\AbstractGenerator;
 use Pontedilana\PhpWeasyPrint\Exception\FileAlreadyExistsException;
 use Pontedilana\PhpWeasyPrint\Pdf;
+use Pontedilana\PhpWeasyPrint\Tests\PdfSpy;
 
 #[CoversClass(AbstractGenerator::class)]
 #[CoversClass(Pdf::class)]
@@ -76,6 +77,15 @@ class OutputProtectionTest extends TestCase
     public static function outputPathKinds(): array
     {
         return ['local path' => [false], 'file URL' => [true]];
+    }
+
+    public function testFileUrlOutputReachesTheBinaryAsAPlainPath(): void
+    {
+        $pdf = new PdfSpy();
+        $output = $this->directory . '/new.pdf';
+        $pdf->generate('input.html', 'file://' . $output);
+
+        $this->assertStringEndsWith(' input.html ' . $output, $pdf->getLastCommand());
     }
 
     public function testOverwriteMustBeExplicit(): void
