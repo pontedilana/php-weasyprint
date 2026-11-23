@@ -411,4 +411,31 @@ class PdfTest extends TestCase
         $this->assertCount(1, $result);
         $this->assertStringEqualsFile($result[0], $payload);
     }
+
+    public function testStreamWrapperValuesAreNotProbedAsFiles(): void
+    {
+        $pdf = new class extends PdfSpy {
+            /** @var list<string> */
+            public array $probed = [];
+
+            protected function isFile(string $filename): bool
+            {
+                $this->probed[] = $filename;
+
+                return parent::isFile($filename);
+            }
+        };
+        $method = new \ReflectionMethod($pdf, 'handleArrayOptions');
+
+        $payload = 'ftp://example.test/secret';
+        $local = 'file://' . __DIR__ . '/../Fixture/style1.css';
+
+        /** @var list<string> $result */
+        $result = $method->invoke($pdf, 'stylesheet', [$payload, $local]);
+
+        // is_file('ftp://...') would open a connection to the host.
+        $this->assertSame([$local], $pdf->probed);
+        $this->assertStringEqualsFile($result[0], $payload);
+        $this->assertSame($local, $result[1]);
+    }
 }
