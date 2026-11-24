@@ -403,16 +403,15 @@ abstract class AbstractGenerator implements GeneratorInterface, LoggerAwareInter
      * A scheme allow-list (instead of a `phar://` blacklist) closes the
      * case-insensitive wrapper bypass that would otherwise reach file_exists()
      * with e.g. `PHAR://`, enabling PHAR deserialization on PHP < 8.
-     *
-     * @throws \InvalidArgumentException if the filename is not valid
      */
     protected function isProtocolAllowed(string $filename): bool
     {
-        if (false === $parsedFilename = \parse_url($filename)) {
-            throw new \InvalidArgumentException('The filename is not valid.');
+        // PHP selects a stream wrapper only for "scheme://" and "data:", so "report-10:00.pdf" is a plain file.
+        if (1 === \preg_match('~^([a-z0-9+.-]+)://~i', $filename, $matches)) {
+            $protocol = \strtolower($matches[1]);
+        } else {
+            $protocol = 0 === \stripos($filename, 'data:') ? 'data' : 'file';
         }
-
-        $protocol = isset($parsedFilename['scheme']) ? \strtolower($parsedFilename['scheme']) : 'file';
 
         if (
             'Windows' === \PHP_OS_FAMILY
