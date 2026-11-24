@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.
 - **[BC break]** Overrides of `getCommand()` or `buildCommand()` no longer customize the executed command; subclasses must override `buildCommandArray()` to change execution arguments. `generate()` no longer calls `getCommand()`.
 - **[BC break]** `executeCommand()` signature changed from `executeCommand(string $command)` to `executeCommand(array $command)`. Subclasses overriding it must be updated.
 - **[BC break]** The binary executability check moved out of `getEscapedBinary()` into the new `checkBinary()` method. Subclasses overriding `getEscapedBinary()` to bypass the check (e.g. test doubles) must override `checkBinary()` instead.
+- The logged command string (`getCommand()` / `buildCommand()`) now quotes the numeric values of `dpi`, `jpeg-quality` and `timeout` like every other value; the executed arguments are unchanged.
 - Upgrade development tooling to PHPUnit 12.5; this does not add a PHPUnit dependency to applications installing the library.
 
 ### Fixed

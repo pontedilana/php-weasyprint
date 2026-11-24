@@ -380,9 +380,9 @@ class PdfTest extends TestCase
             'timeout' => 60,
         ]);
 
-        $this->assertStringContainsString('--dpi 300', $command);
-        $this->assertStringContainsString('--jpeg-quality 85', $command);
-        $this->assertStringContainsString('--timeout 60', $command);
+        $this->assertStringContainsString('--dpi ' . \escapeshellarg('300'), $command);
+        $this->assertStringContainsString('--jpeg-quality ' . \escapeshellarg('85'), $command);
+        $this->assertStringContainsString('--timeout ' . \escapeshellarg('60'), $command);
     }
 
     public function testNumericOptionsMatchTheDisplayedCommand(): void
@@ -396,7 +396,7 @@ class PdfTest extends TestCase
             $method->invoke($pdf, 'emptyBinary', 'input.html', 'output.pdf', $pdf->getOptions())
         );
         $this->assertSame(
-            "'emptyBinary' --dpi 300 --jpeg-quality 85 --timeout 60 'input.html' 'output.pdf'",
+            "'emptyBinary' --dpi '300' --jpeg-quality '85' --timeout '60' 'input.html' 'output.pdf'",
             $pdf->getCommand('input.html', 'output.pdf')
         );
     }

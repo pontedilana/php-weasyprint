@@ -306,45 +306,10 @@ class Pdf extends AbstractGenerator
     }
 
     /**
-     * Builds the command string.
-     *
-     * @param string                                    $binary  The binary path/name
-     * @param string                                    $input   URL or path of the input document
-     * @param string                                    $output  Path to the output file
-     * @param array<string, bool|int|string|array|null> $options An array of options
+     * @param array<string, bool|int|string|array|null> $options
      */
     protected function buildCommand(string $binary, string $input, string $output, array $options = []): string
     {
-        $command = $this->getEscapedBinary($binary);
-
-        foreach ($this->normalizeNumericOptions($options) as $key => $option) {
-            if (null === $option || false === $option) {
-                continue;
-            }
-
-            if (true === $option) {
-                $command .= ' --' . $key;
-                continue;
-            }
-
-            if (\is_array($option)) {
-                foreach ($option as $v) {
-                    $command .= ' --' . $key . ' ' . \escapeshellarg($v);
-                }
-            } else {
-                switch ($key) {
-                    case 'dpi':
-                    case 'jpeg-quality':
-                    case 'timeout':
-                        $command .= ' --' . $key . ' ' . $option;
-                        break;
-                    default:
-                        $command .= ' --' . $key . ' ' . \escapeshellarg((string)$option);
-                        break;
-                }
-            }
-        }
-
-        return $command . (' ' . \escapeshellarg($input) . ' ' . \escapeshellarg($output));
+        return parent::buildCommand($binary, $input, $output, $this->normalizeNumericOptions($options));
     }
 }
