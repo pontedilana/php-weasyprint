@@ -66,14 +66,6 @@ class Pdf extends AbstractGenerator
         return $this;
     }
 
-    public function disableTimeout(): self
-    {
-        parent::disableTimeout();
-        $this->setOption('timeout', null);
-
-        return $this;
-    }
-
     public function resetOptions(): void
     {
         parent::resetOptions();

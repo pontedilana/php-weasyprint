@@ -452,9 +452,14 @@ abstract class AbstractGenerator implements GeneratorInterface, LoggerAwareInter
         return $this->timeout;
     }
 
+    /**
+     * @return $this
+     */
     public function disableTimeout(): self
     {
-        return $this->setTimeout(null);
+        $this->setTimeout(null);
+
+        return $this;
     }
 
     /**
