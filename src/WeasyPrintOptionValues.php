@@ -20,14 +20,6 @@ use Pontedilana\PhpWeasyPrint\Enum\PdfVariant;
 final class WeasyPrintOptionValues
 {
     /**
-     * Whether the given option has a constrained set of allowed values.
-     */
-    public static function isConstrained(string $option): bool
-    {
-        return [] !== self::getAllowedValues($option);
-    }
-
-    /**
      * @return list<string>
      */
     public static function getAllowedValues(string $option): array

@@ -64,6 +64,8 @@ use `optimize-images` for image optimization.
 
 - `Exception\UnsupportedWeasyPrintVersionException` has been removed. The library
   never threw it; remove it from your `catch` blocks.
+- `WeasyPrintOptionValues::isConstrained($option)` has been removed. Use
+  `[] !== WeasyPrintOptionValues::getAllowedValues($option)` instead.
 
 ### Shell-free command execution
 

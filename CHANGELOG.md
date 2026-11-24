@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.
 - **[BC break]** Remove the deprecated WeasyPrint options `format` and `resolution`, which are no longer supported by WeasyPrint 60+ (PNG output and these options were removed upstream). Setting them now throws an `InvalidArgumentException`
 - **[BC break]** Remove the `info` and `version` options: WeasyPrint prints the requested information and exits without writing a PDF, so every generation using them failed. Setting them now throws an `InvalidArgumentException`; use the new `Pdf::getInfo()` and `Pdf::getVersion()` methods instead
 - **[BC break]** Remove `Exception\UnsupportedWeasyPrintVersionException`, which the library never threw
+- **[BC break]** Remove `WeasyPrintOptionValues::isConstrained()`; use `[] !== WeasyPrintOptionValues::getAllowedValues($option)`
 
 ### Changed
 - **[BC break]** Make `temporaryFiles` private; use `getTemporaryFiles()` to inspect a snapshot of the generator's temporary file paths.

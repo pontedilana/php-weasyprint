@@ -39,13 +39,6 @@ class WeasyPrintOptionValuesTest extends TestCase
         $this->assertTrue(WeasyPrintOptionValues::isAllowed('base-url', 'whatever'));
     }
 
-    public function testIsConstrained(): void
-    {
-        $this->assertTrue(WeasyPrintOptionValues::isConstrained('pdf-variant'));
-        $this->assertFalse(WeasyPrintOptionValues::isConstrained('encoding'));
-        $this->assertFalse(WeasyPrintOptionValues::isConstrained('does-not-exist'));
-    }
-
     public function testGetAllowedValues(): void
     {
         $this->assertContains('pdf/a-3b', WeasyPrintOptionValues::getAllowedValues('pdf-variant'));

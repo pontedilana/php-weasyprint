@@ -469,8 +469,6 @@ class PdfTest extends TestCase
     public function testUnconstrainedOptionsAcceptAnyValue(): void
     {
         $this->assertTrue(WeasyPrintOptionValues::isAllowed('encoding', 'anything-goes'));
-        $this->assertFalse(WeasyPrintOptionValues::isConstrained('encoding'));
-        $this->assertTrue(WeasyPrintOptionValues::isConstrained('pdf-variant'));
     }
 
     public function testBuildCommandThrowsOnNonExecutableBinary(): void
