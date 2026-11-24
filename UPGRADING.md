@@ -60,6 +60,11 @@ $pdf->getInfo();    // system, WeasyPrint, Python and library versions
 deprecated in WeasyPrint 59 and removed in WeasyPrint 61. For newer versions,
 use `optimize-images` for image optimization.
 
+### Removed unused API
+
+- `Exception\UnsupportedWeasyPrintVersionException` has been removed. The library
+  never threw it; remove it from your `catch` blocks.
+
 ### Shell-free command execution
 
 The WeasyPrint binary is now executed from an argument array (`new Process([...])`)
