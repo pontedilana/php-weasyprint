@@ -10,11 +10,6 @@ namespace Pontedilana\PhpWeasyPrint;
 class Pdf extends AbstractGenerator
 {
     /**
-     * @var array<string, string>
-     */
-    protected array $optionsWithContentCheck = [];
-
-    /**
      * URL schemes the library is allowed to fetch server-side for options that
      * accept URLs (e.g. `attachment`). Restricting these prevents SSRF and local
      * file disclosure (file://, php://, ftp://, ...) through an attacker-controlled
@@ -33,7 +28,6 @@ class Pdf extends AbstractGenerator
     public function __construct(?string $binary = null, array $options = [], ?array $env = null, ?array $allowedSchemes = null)
     {
         $this->setDefaultExtension('pdf');
-        $this->setOptionsWithContentCheck();
 
         if (null !== $allowedSchemes) {
             $this->allowedSchemes = $allowedSchemes;
@@ -176,10 +170,7 @@ class Pdf extends AbstractGenerator
             $fetchUrlContent = 'attachment' === $option && $this->isOptionUrl($item);
             if ($saveToTempFile || $fetchUrlContent) {
                 $fileContent = $fetchUrlContent ? $this->download($item, $timeout) : $item;
-                $returnOptions[] = $this->createTemporaryFile(
-                    $fileContent,
-                    $this->optionsWithContentCheck[$option] ?? 'temp'
-                );
+                $returnOptions[] = $this->createTemporaryFile($fileContent, 'stylesheet' === $option ? 'css' : 'temp');
             } else {
                 $returnOptions[] = $item;
             }
@@ -363,12 +354,5 @@ class Pdf extends AbstractGenerator
         }
 
         return $command . (' ' . \escapeshellarg($input) . ' ' . \escapeshellarg($output));
-    }
-
-    private function setOptionsWithContentCheck(): void
-    {
-        $this->optionsWithContentCheck = [
-            'stylesheet' => 'css',
-        ];
     }
 }

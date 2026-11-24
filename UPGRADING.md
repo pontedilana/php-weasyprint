@@ -66,6 +66,9 @@ use `optimize-images` for image optimization.
   never threw it; remove it from your `catch` blocks.
 - `WeasyPrintOptionValues::isConstrained($option)` has been removed. Use
   `[] !== WeasyPrintOptionValues::getAllowedValues($option)` instead.
+- The protected `Pdf::$optionsWithContentCheck` property has been removed. Inline
+  `stylesheet` content is saved to a `.css` temporary file and inline `attachment`
+  content to a `.temp` one; subclasses can no longer change these extensions.
 
 ### Shell-free command execution
 
