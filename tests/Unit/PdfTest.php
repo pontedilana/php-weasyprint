@@ -217,6 +217,7 @@ class PdfTest extends TestCase
 
     /**
      * @covers \Pontedilana\PhpWeasyPrint\Pdf::createTemporaryFile
+     * @covers \Pontedilana\PhpWeasyPrint\Pdf::getTemporaryFiles
      */
     public function testTemporaryFilesAreOwnerOnly(): void
     {
@@ -230,6 +231,7 @@ class PdfTest extends TestCase
         /** @var string $file */
         $file = $method->invoke($pdf, '<html></html>', 'html');
 
+        $this->assertSame([$file], $pdf->getTemporaryFiles());
         $this->assertSame(0600, \fileperms($file) & 0777);
         $this->assertStringEqualsFile($file, '<html></html>');
     }

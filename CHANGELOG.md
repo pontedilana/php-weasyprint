@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.
 ## Unreleased
 ### Added
 - New `Pdf::getVersion()` method returning the WeasyPrint version number (e.g. `70.0`, usable with `version_compare()`) and `Pdf::getInfo()` method returning the output of `weasyprint --info`, as forward-compatible replacements for the `version` and `info` options removed in 3.0
+- New `getTemporaryFiles()` method returning the paths of the generator's temporary files
+
+### Deprecated
+- Direct access to the public `$temporaryFiles` property, which becomes private in 3.0; use `getTemporaryFiles()`
 
 ### Security
 - Create temporary HTML, stylesheet and attachment files exclusively with `0600` permissions, and the `getOutput()` PDF with an owner-only umask, so other local users cannot read them in a shared temporary folder

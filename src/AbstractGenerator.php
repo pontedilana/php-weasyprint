@@ -26,7 +26,11 @@ abstract class AbstractGenerator implements GeneratorInterface, LoggerAwareInter
 
     protected const WINDOWS_LOCAL_FILENAME_REGEX = '/^[a-z]:(?:[\\\\\/]?(?:[\w\s!#()-]+|[\.]{1,2})+)*[\\\\\/]?/i';
 
-    /** @var list<string> */
+    /**
+     * @var list<string>
+     *
+     * @deprecated since 2.9, the property becomes private in 3.0; read it with getTemporaryFiles()
+     */
     public array $temporaryFiles = [];
     protected ?string $temporaryFolder = null;
     private LoggerInterface $logger;
@@ -371,6 +375,16 @@ abstract class AbstractGenerator implements GeneratorInterface, LoggerAwareInter
         $options = $this->mergeOptions($options);
 
         return $this->buildCommand($this->binary, $input, $output, $options);
+    }
+
+    /**
+     * Returns the paths of the temporary files created by this generator.
+     *
+     * @return list<string>
+     */
+    public function getTemporaryFiles(): array
+    {
+        return $this->temporaryFiles;
     }
 
     /**
