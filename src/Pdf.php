@@ -10,6 +10,16 @@ namespace Pontedilana\PhpWeasyPrint;
 class Pdf extends AbstractGenerator
 {
     /**
+     * Options removed in 3.0, with what to do instead.
+     */
+    private const DEPRECATED_OPTIONS = [
+        'format' => 'WeasyPrint 53+ only generates PDF, remove it',
+        'resolution' => 'WeasyPrint 53+ only generates PDF, remove it',
+        'info' => 'use Pdf::getInfo() instead',
+        'version' => 'use Pdf::getVersion() instead',
+    ];
+
+    /**
      * @var array<string, string>
      */
     protected array $optionsWithContentCheck = [];
@@ -47,9 +57,24 @@ class Pdf extends AbstractGenerator
      */
     public function generate(string $input, string $output, array $options = [], bool $overwrite = false): void
     {
+        foreach ($options as $name => $value) {
+            $this->triggerOptionDeprecation($name, $value);
+        }
+
         $options = $this->handleOptions($this->mergeOptions($options));
 
         parent::generate($input, $output, $options, $overwrite);
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    public function setOption(string $name, $value): self
+    {
+        $this->triggerOptionDeprecation($name, $value);
+        parent::setOption($name, $value);
+
+        return $this;
     }
 
     public function setTimeout(?int $timeout): self
@@ -213,11 +238,11 @@ class Pdf extends AbstractGenerator
             'allowed-protocols' => null, // added in WeasyPrint 67.0
             'attachment-relationship' => null, // added in WeasyPrint 68.0
             'xmp-metadata' => null, // added in WeasyPrint 68.0
-            'info' => null,
+            'info' => null, // deprecated since 2.9, use getInfo()
             'quiet' => null,
             'verbose' => null,
             'debug' => null,
-            'version' => null,
+            'version' => null, // deprecated since 2.9, use getVersion()
             'no-http-redirects' => null,
             'fail-on-http-errors' => null,
             // Deprecated
@@ -269,6 +294,21 @@ class Pdf extends AbstractGenerator
         }
 
         return $command . (' ' . \escapeshellarg($input) . ' ' . \escapeshellarg($output));
+    }
+
+    /**
+     * Triggers a silenced deprecation, like Symfony, when a removed option is enabled:
+     * an unsilenced one would break applications whose error handler throws.
+     *
+     * @param mixed $value
+     */
+    private function triggerOptionDeprecation(string $name, $value): void
+    {
+        if (null === $value || false === $value || !isset(self::DEPRECATED_OPTIONS[$name])) {
+            return;
+        }
+
+        @\trigger_error(\sprintf('Since pontedilana/php-weasyprint 2.9: the "%s" option is deprecated and will be removed in 3.0, %s.', $name, self::DEPRECATED_OPTIONS[$name]), \E_USER_DEPRECATED);
     }
 
     private function setOptionsWithContentCheck(): void

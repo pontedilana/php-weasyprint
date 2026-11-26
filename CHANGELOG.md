@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.
 - New `getTemporaryFiles()` method returning the paths of the generator's temporary files
 
 ### Deprecated
+- The `format` and `resolution` options, no longer supported by WeasyPrint 53+, and the `info` and `version` options, which make WeasyPrint exit without writing a PDF; use `Pdf::getInfo()` and `Pdf::getVersion()`. Enabling them triggers a silenced `E_USER_DEPRECATED`; they are removed in 3.0
 - Direct access to the public `$temporaryFiles` property, which becomes private in 3.0; use `getTemporaryFiles()`
 
 ### Security

@@ -102,6 +102,16 @@ $pdf->setOption('media-type', 'screen');
 $pdf->resetOptions();
 ```
 
+### WeasyPrint version and system information
+
+```php
+$pdf = new Pdf('/usr/local/bin/weasyprint');
+echo $pdf->getVersion(); // "70.0", usable with version_compare()
+echo $pdf->getInfo();    // output of `weasyprint --info`
+```
+
+The `info` and `version` options are deprecated since 2.9 and removed in 3.0: they make WeasyPrint exit without writing a PDF.
+
 ### Timeouts
 
 A default timeout of 10 seconds is set for the WeasyPrint process to prevent orphaned or hanging processes.  

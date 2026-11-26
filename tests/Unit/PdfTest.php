@@ -443,6 +443,36 @@ class PdfTest extends TestCase
     }
 
     /**
+     * @covers \Pontedilana\PhpWeasyPrint\Pdf::setOption
+     * @covers \Pontedilana\PhpWeasyPrint\Pdf::generate
+     */
+    public function testOptionsRemovedIn30TriggerADeprecationWhenEnabled(): void
+    {
+        $deprecations = [];
+        \set_error_handler(static function(int $level, string $message) use (&$deprecations): bool {
+            $deprecations[] = $message;
+
+            return true;
+        }, \E_USER_DEPRECATED);
+
+        try {
+            $pdf = new PdfSpy();
+            $pdf->setOption('format', null);
+            $pdf->setOption('version', false);
+            $pdf->setOption('resolution', 100);
+            $pdf->getOutputFromHtml('<html></html>', ['info' => true]);
+        } finally {
+            \restore_error_handler();
+        }
+
+        // Each call triggers once: the per-call options are not checked again after the merge.
+        $this->assertSame([
+            'Since pontedilana/php-weasyprint 2.9: the "resolution" option is deprecated and will be removed in 3.0, WeasyPrint 53+ only generates PDF, remove it.',
+            'Since pontedilana/php-weasyprint 2.9: the "info" option is deprecated and will be removed in 3.0, use Pdf::getInfo() instead.',
+        ], $deprecations);
+    }
+
+    /**
      * @covers \Pontedilana\PhpWeasyPrint\Pdf::getVersion
      * @covers \Pontedilana\PhpWeasyPrint\Pdf::getInfo
      */
