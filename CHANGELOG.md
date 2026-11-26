@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.
 ### Security
 - Create temporary HTML, stylesheet and attachment files exclusively with `0600` permissions, and the `getOutput()` PDF with an owner-only umask, so other local users cannot read them in a shared temporary folder
 - Keep the permissions of an existing output file when it is overwritten; WeasyPrint recreated it with the default permissions, which could make a restricted file world-readable
+- Stop probing `stylesheet` and `attachment` values that use a stream wrapper (`ftp://`, `phar://`, ...) with `is_file()`, which connected to the remote host, or deserialized PHAR metadata on PHP 7.4, before the scheme allow-list applied. Such values are now always treated as inline content unless their scheme is allowed; `file://` URLs and plain paths keep working (GHSA-vmw3-jm66-62px, reported by [@iefken](https://github.com/iefken))
 
 ## 2.8.1 - 2026-11-23
 ### Security

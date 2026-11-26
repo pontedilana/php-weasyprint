@@ -439,4 +439,34 @@ class PdfTest extends TestCase
         $this->assertCount(1, $result);
         $this->assertStringEqualsFile($result[0], $payload);
     }
+
+    /**
+     * @covers \Pontedilana\PhpWeasyPrint\Pdf::handleArrayOptions
+     */
+    public function testStreamWrapperOptionValuesAreNotProbed(): void
+    {
+        $pdf = new class('emptyBinary') extends Pdf {
+            /** @var list<string> */
+            public array $probed = [];
+
+            protected function isFile(string $filename): bool
+            {
+                $this->probed[] = $filename;
+
+                return parent::isFile($filename);
+            }
+        };
+        $method = new \ReflectionMethod($pdf, 'handleArrayOptions');
+        (\PHP_VERSION_ID < 80100) && $method->setAccessible(true);
+        $stylesheet = __DIR__ . '/../Fixture/style1.css';
+
+        /** @var list<string> $result */
+        $result = $method->invoke($pdf, 'stylesheet', ['ftp://example.com/style.css', 'PHAR://archive.phar/style.css', 'file://' . $stylesheet, $stylesheet]);
+
+        $this->assertSame(['file://' . $stylesheet, $stylesheet], $pdf->probed);
+        $this->assertStringEqualsFile($result[0], 'ftp://example.com/style.css');
+        $this->assertStringEqualsFile($result[1], 'PHAR://archive.phar/style.css');
+        $this->assertSame('file://' . $stylesheet, $result[2]);
+        $this->assertSame($stylesheet, $result[3]);
+    }
 }

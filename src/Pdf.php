@@ -106,7 +106,10 @@ class Pdf extends AbstractGenerator
 
         $returnOptions = [];
         foreach ($value as $item) {
-            $saveToTempFile = !$this->isFile($item) && !$this->isOptionUrl($item);
+            // is_file() on a stream wrapper reaches the network (ftp://) or deserializes PHAR metadata
+            // on PHP < 8 (phar://) before the scheme allow-list applies: only plain paths and file:// URLs are probed.
+            $isWrapper = \is_string($item) && false !== \strpos($item, '://') && 0 !== \stripos($item, 'file://');
+            $saveToTempFile = ($isWrapper || !$this->isFile($item)) && !$this->isOptionUrl($item);
             $fetchUrlContent = 'attachment' === $option && $this->isOptionUrl($item);
             if ($saveToTempFile || $fetchUrlContent) {
                 $fileContent = $fetchUrlContent ? \file_get_contents($item) : $item;
