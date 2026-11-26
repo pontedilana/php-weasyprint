@@ -91,6 +91,10 @@ abstract class AbstractGenerator implements GeneratorInterface, LoggerAwareInter
      */
     public function generate(string $input, string $output, array $options = [], bool $overwrite = false): void
     {
+        // prepareOutput() deletes the file to overwrite: WeasyPrint recreates it with these permissions.
+        // The scheme check comes first, so fileperms() never reaches a stream wrapper such as phar://.
+        $permissions = $overwrite && $this->isProtocolAllowed($output) && $this->isFile($output) ? @\fileperms($output) : false;
+
         $this->prepareOutput($output, $overwrite);
 
         $command = $this->getCommand($input, $output, $options);
@@ -104,7 +108,16 @@ abstract class AbstractGenerator implements GeneratorInterface, LoggerAwareInter
         $status = null;
         $stdout = $stderr = '';
         try {
-            [$status, $stdout, $stderr] = $this->executeCommand($command);
+            // shortcut: umask() is process-wide, so on a threaded (ZTS) server it also applies to other requests during the call.
+            // Execute bits stay unmasked: directories WeasyPrint creates meanwhile (e.g. font caches) must remain traversable.
+            $umask = false !== $permissions ? \umask(~$permissions & 0666) : null;
+            try {
+                [$status, $stdout, $stderr] = $this->executeCommand($command);
+            } finally {
+                if (null !== $umask) {
+                    \umask($umask);
+                }
+            }
             $this->checkProcessStatus($status, $stdout, $stderr, $command);
             $this->checkOutput($output, $command);
         } catch (\Exception $e) {

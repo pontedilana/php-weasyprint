@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.
 ## Unreleased
 ### Security
 - Create temporary HTML, stylesheet and attachment files exclusively with `0600` permissions, and the `getOutput()` PDF with an owner-only umask, so other local users cannot read them in a shared temporary folder
+- Keep the permissions of an existing output file when it is overwritten; WeasyPrint recreated it with the default permissions, which could make a restricted file world-readable
 
 ## 2.8.1 - 2026-11-23
 ### Security

@@ -243,8 +243,52 @@ class PdfTest extends TestCase
             $this->markTestSkipped('POSIX permissions only.');
         }
 
-        $pdf = new class('emptyBinary') extends Pdf {
+        $pdf = $this->createFakeWeasyPrint();
+        $umask = \umask();
+
+        $this->assertSame('%PDF', $pdf->getOutputFromHtml('<html></html>'));
+        $this->assertSame(0600, $pdf->outputPermissions);
+        $this->assertSame($umask, \umask());
+    }
+
+    /**
+     * @covers \Pontedilana\PhpWeasyPrint\Pdf::generate
+     */
+    public function testOverwriteKeepsTheOutputFilePermissions(): void
+    {
+        if ('Windows' === \PHP_OS_FAMILY) {
+            $this->markTestSkipped('POSIX permissions only.');
+        }
+
+        $output = \sys_get_temp_dir() . \DIRECTORY_SEPARATOR . \uniqid('php_weasyprint_test', true) . '.pdf';
+        \file_put_contents($output, 'old');
+        \chmod($output, 0640);
+        $pdf = $this->createFakeWeasyPrint();
+        $umask = \umask();
+
+        try {
+            $pdf->generateFromHtml('<html></html>', $output, [], true);
+
+            $this->assertStringEqualsFile($output, '%PDF');
+            $this->assertSame(0640, $pdf->outputPermissions);
+            $this->assertSame(0640, \fileperms($output) & 0777);
+            $this->assertSame(0700, $pdf->directoryOwnerPermissions);
+            $this->assertSame($umask, \umask());
+        } finally {
+            @\unlink($output);
+        }
+    }
+
+    /**
+     * A Pdf whose "WeasyPrint" writes the output file like the real binary: created anew, with the inherited umask.
+     *
+     * @return Pdf&object{outputPermissions: int|null, directoryOwnerPermissions: int|null}
+     */
+    private function createFakeWeasyPrint(): Pdf
+    {
+        return new class('emptyBinary') extends Pdf {
             public ?int $outputPermissions = null;
+            public ?int $directoryOwnerPermissions = null;
             private string $output = '';
 
             protected function getEscapedBinary(string $binary): string
@@ -261,18 +305,17 @@ class PdfTest extends TestCase
 
             protected function executeCommand(string $command): array
             {
-                // Stands in for WeasyPrint, which creates the output file with the inherited umask.
                 \file_put_contents($this->output, '%PDF');
                 $this->outputPermissions = \fileperms($this->output) & 0777;
+                // WeasyPrint may also create directories, e.g. a font cache, under the same umask.
+                $directory = $this->output . '.dir';
+                \mkdir($directory);
+                $this->directoryOwnerPermissions = \fileperms($directory) & 0700;
+                \rmdir($directory);
 
                 return [0, '', ''];
             }
         };
-        $umask = \umask();
-
-        $this->assertSame('%PDF', $pdf->getOutputFromHtml('<html></html>'));
-        $this->assertSame(0600, $pdf->outputPermissions);
-        $this->assertSame($umask, \umask());
     }
 
     /**
