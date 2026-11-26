@@ -142,7 +142,14 @@ abstract class AbstractGenerator implements GeneratorInterface, LoggerAwareInter
     {
         $filename = $this->createTemporaryFile(null, $this->getDefaultExtension());
 
-        $this->generate($input, $filename, $options);
+        // WeasyPrint creates this file itself and inherits the umask: owner-only in the shared temporary folder.
+        // shortcut: umask() is process-wide, so on a threaded (ZTS) server it also applies to other requests during the call.
+        $umask = \umask(0077);
+        try {
+            $this->generate($input, $filename, $options);
+        } finally {
+            \umask($umask);
+        }
 
         return $this->getFileContents($filename);
     }
@@ -422,7 +429,20 @@ abstract class AbstractGenerator implements GeneratorInterface, LoggerAwareInter
         }
 
         if (null !== $content) {
-            \file_put_contents($filename, $content);
+            // Created exclusively and owner-only: the temporary folder is usually shared with other local users.
+            $handle = @\fopen($filename, 'xb');
+            if (false === $handle) {
+                throw new \RuntimeException(\sprintf("Unable to create the temporary file '%s'.", $filename));
+            }
+            $this->temporaryFiles[] = $filename;
+            @\chmod($filename, 0600);
+            $written = \fwrite($handle, $content);
+            \fclose($handle);
+            if (\strlen($content) !== $written) {
+                throw new \RuntimeException(\sprintf("Unable to write the temporary file '%s'.", $filename));
+            }
+
+            return $filename;
         }
 
         $this->temporaryFiles[] = $filename;

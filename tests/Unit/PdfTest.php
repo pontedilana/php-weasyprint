@@ -216,6 +216,66 @@ class PdfTest extends TestCase
     }
 
     /**
+     * @covers \Pontedilana\PhpWeasyPrint\Pdf::createTemporaryFile
+     */
+    public function testTemporaryFilesAreOwnerOnly(): void
+    {
+        if ('Windows' === \PHP_OS_FAMILY) {
+            $this->markTestSkipped('POSIX permissions only.');
+        }
+
+        $pdf = new PdfSpy();
+        $method = new \ReflectionMethod($pdf, 'createTemporaryFile');
+        (\PHP_VERSION_ID < 80100) && $method->setAccessible(true);
+        /** @var string $file */
+        $file = $method->invoke($pdf, '<html></html>', 'html');
+
+        $this->assertSame(0600, \fileperms($file) & 0777);
+        $this->assertStringEqualsFile($file, '<html></html>');
+    }
+
+    /**
+     * @covers \Pontedilana\PhpWeasyPrint\Pdf::getOutput
+     */
+    public function testGetOutputFileIsOwnerOnly(): void
+    {
+        if ('Windows' === \PHP_OS_FAMILY) {
+            $this->markTestSkipped('POSIX permissions only.');
+        }
+
+        $pdf = new class('emptyBinary') extends Pdf {
+            public ?int $outputPermissions = null;
+            private string $output = '';
+
+            protected function getEscapedBinary(string $binary): string
+            {
+                return \escapeshellarg($binary);
+            }
+
+            protected function buildCommand(string $binary, string $input, string $output, array $options = []): string
+            {
+                $this->output = $output;
+
+                return parent::buildCommand($binary, $input, $output, $options);
+            }
+
+            protected function executeCommand(string $command): array
+            {
+                // Stands in for WeasyPrint, which creates the output file with the inherited umask.
+                \file_put_contents($this->output, '%PDF');
+                $this->outputPermissions = \fileperms($this->output) & 0777;
+
+                return [0, '', ''];
+            }
+        };
+        $umask = \umask();
+
+        $this->assertSame('%PDF', $pdf->getOutputFromHtml('<html></html>'));
+        $this->assertSame(0600, $pdf->outputPermissions);
+        $this->assertSame($umask, \umask());
+    }
+
+    /**
      * @covers \Pontedilana\PhpWeasyPrint\Pdf::buildCommand
      */
     public function testBuildCommandHandlesIntegerOptions(): void
