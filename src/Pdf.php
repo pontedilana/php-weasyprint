@@ -21,6 +21,8 @@ class Pdf extends AbstractGenerator
 
     /**
      * @var array<string, string>
+     *
+     * @deprecated since 2.9, removed in 3.0: inline stylesheets always use the .css extension, attachments .temp
      */
     protected array $optionsWithContentCheck = [];
 

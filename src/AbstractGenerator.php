@@ -225,6 +225,8 @@ abstract class AbstractGenerator implements GeneratorInterface, LoggerAwareInter
      * Validating before escaping prevents shell-command injection through an
      * attacker-controlled binary string.
      *
+     * In 3.0 the executable check moves to checkBinary(): override that one to skip it.
+     *
      * @throws \RuntimeException if the binary is not an executable file
      */
     protected function getEscapedBinary(string $binary): string
@@ -239,6 +241,10 @@ abstract class AbstractGenerator implements GeneratorInterface, LoggerAwareInter
     /**
      * Executes the given command via shell and returns the complete output as
      * a string.
+     *
+     * In 3.0 the command runs without a shell: this method receives a list<string>
+     * of arguments, and the executed arguments come from buildCommandArray()
+     * instead of getCommand()/buildCommand(), which only build the log string.
      *
      * @return array{int|null, string, string} [status, stdout, stderr]
      */

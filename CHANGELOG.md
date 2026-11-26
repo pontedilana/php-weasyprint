@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.
 ### Deprecated
 - The `format` and `resolution` options, no longer supported by WeasyPrint 53+, and the `info` and `version` options, which make WeasyPrint exit without writing a PDF; use `Pdf::getInfo()` and `Pdf::getVersion()`. Enabling them triggers a silenced `E_USER_DEPRECATED`; they are removed in 3.0
 - Direct access to the public `$temporaryFiles` property, which becomes private in 3.0; use `getTemporaryFiles()`
+- `Exception\UnsupportedWeasyPrintVersionException`, which the library never throws, and the protected `Pdf::$optionsWithContentCheck` property; both are removed in 3.0
 
 ### Security
 - Create temporary HTML, stylesheet and attachment files exclusively with `0600` permissions, and the `getOutput()` PDF with an owner-only umask, so other local users cannot read them in a shared temporary folder
