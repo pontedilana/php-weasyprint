@@ -441,6 +441,62 @@ class PdfTest extends TestCase
     }
 
     /**
+     * @covers \Pontedilana\PhpWeasyPrint\Pdf::getVersion
+     * @covers \Pontedilana\PhpWeasyPrint\Pdf::getInfo
+     */
+    public function testVersionAndInfoReturnTheBinaryOutput(): void
+    {
+        $pdf = new class(\PHP_BINARY) extends Pdf {
+            /** @var list<string> */
+            public array $commands = [];
+
+            protected function executeCommand(string $command): array
+            {
+                $this->commands[] = $command;
+
+                return [0, "WeasyPrint version 70.0\n", ''];
+            }
+        };
+
+        $this->assertSame('70.0', $pdf->getVersion());
+        $this->assertSame('WeasyPrint version 70.0', $pdf->getInfo());
+        $this->assertSame([\escapeshellarg(\PHP_BINARY) . ' --version', \escapeshellarg(\PHP_BINARY) . ' --info'], $pdf->commands);
+    }
+
+    /**
+     * @covers \Pontedilana\PhpWeasyPrint\Pdf::getVersion
+     */
+    public function testVersionFailsWhenTheOutputHoldsNoVersionNumber(): void
+    {
+        $pdf = new class(\PHP_BINARY) extends Pdf {
+            protected function executeCommand(string $command): array
+            {
+                return [0, 'not a version', ''];
+            }
+        };
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage("Could not read the WeasyPrint version from 'not a version'.");
+        $pdf->getVersion();
+    }
+
+    /**
+     * @covers \Pontedilana\PhpWeasyPrint\Pdf::getVersion
+     */
+    public function testVersionFailsWhenTheProcessFails(): void
+    {
+        $pdf = new class(\PHP_BINARY) extends Pdf {
+            protected function executeCommand(string $command): array
+            {
+                return [1, '', 'boom'];
+            }
+        };
+
+        $this->expectException(\RuntimeException::class);
+        $pdf->getVersion();
+    }
+
+    /**
      * @covers \Pontedilana\PhpWeasyPrint\Pdf::handleArrayOptions
      */
     public function testStreamWrapperOptionValuesAreNotProbed(): void
