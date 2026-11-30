@@ -105,7 +105,8 @@ abstract class AbstractGenerator implements GeneratorInterface, LoggerAwareInter
 
         $this->logger->info(\sprintf('Generate from file(s) "%s" to file "%s".', $input, $output), [
             'command' => $command,
-            'env' => $this->env,
+            // Names only: values may hold credentials.
+            'env' => null !== $this->env ? \array_keys($this->env) : null,
             'timeout' => $this->timeout,
         ]);
 
