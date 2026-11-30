@@ -42,7 +42,7 @@ and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.
 - Keep the permissions of an existing output file when it is overwritten; the replacement was created with the default permissions, which could make a restricted file world-readable.
 - Create temporary HTML, output and option files with `0600` permissions, so other local users cannot read them in a shared temporary folder. A WeasyPrint binary that runs as a different user (e.g. a `sudo` or container wrapper) can no longer read them.
 - Log only the names of the configured environment variables, not their values, which may hold credentials.
-- Pass `file://` output destinations to WeasyPrint as plain paths; WeasyPrint read the scheme as part of the filename and failed.
+- Pass `file://` output destinations to WeasyPrint as plain paths; WeasyPrint read the scheme as part of the filename and failed. A `file://` URL must hold an absolute path (`file:///path/to/file.pdf`); other forms throw an `InvalidArgumentException`.
 - Throw `CouldNotReadFileContentException` when an attachment URL cannot be read, instead of continuing with an empty attachment when PHP warnings are not converted to exceptions.
 
 ## 2.9.0 - 2026-11-30

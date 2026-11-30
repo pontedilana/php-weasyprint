@@ -101,6 +101,42 @@ class OutputProtectionTest extends TestCase
         $this->assertStringEndsWith(' input.html ' . $output, $pdf->getLastCommand());
     }
 
+    public function testFileUrlOutputMustNotOverwriteAnExistingFileImplicitly(): void
+    {
+        $pdf = $this->createGenerator('success');
+        try {
+            $pdf->generate('input.html', 'file://' . $this->output);
+            $this->fail('Overwriting must be explicitly enabled.');
+        } catch (FileAlreadyExistsException $exception) {
+            $this->assertSame('original', \file_get_contents($this->output));
+        }
+    }
+
+    #[DataProvider('fileUrlsWithoutAnAbsolutePath')]
+    public function testFileUrlOutputWithoutAnAbsolutePathIsRejected(string $output): void
+    {
+        $pdf = $this->createGenerator('success');
+        $cwd = \getcwd();
+        \chdir($this->directory);
+        try {
+            $pdf->generate('input.html', $output, [], true);
+            $this->fail('A file:// URL without an absolute path must be rejected.');
+        } catch (\InvalidArgumentException $exception) {
+            $this->assertSame('original', \file_get_contents($this->output));
+            $this->assertSame([$this->output], \glob($this->directory . '/*'));
+        } finally {
+            \chdir((string)$cwd);
+        }
+    }
+
+    public static function fileUrlsWithoutAnAbsolutePath(): array
+    {
+        return [
+            'relative path' => ['file://document.pdf'],
+            'host name' => ['file://localhost/document.pdf'],
+        ];
+    }
+
     public function testOutputDirectoryCreatedByAConcurrentProcessIsAccepted(): void
     {
         $pdf = new class extends PdfSpy {

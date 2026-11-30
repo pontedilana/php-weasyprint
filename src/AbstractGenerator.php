@@ -100,12 +100,17 @@ abstract class AbstractGenerator implements GeneratorInterface, LoggerAwareInter
      */
     public function generate(string $input, string $output, array $options = [], bool $overwrite = false): void
     {
-        $this->prepareOutput($output, $overwrite);
         // WeasyPrint takes a plain path: it would read "file://" as part of the filename.
+        // Stripped before prepareOutput(), so the existence check sees the path WeasyPrint writes.
         // shortcut: Windows "file:///C:/..." URLs become "/C:/...", map the drive letter if they must work.
         if (0 === \stripos($output, 'file://')) {
             $output = \substr($output, 7);
+            // "file://out.pdf" and "file://host/..." would turn into relative paths.
+            if (!\str_starts_with($output, '/')) {
+                throw new \InvalidArgumentException('A file:// output URL must hold an absolute path, as in "file:///path/to/file.pdf".');
+            }
         }
+        $this->prepareOutput($output, $overwrite);
 
         if (null === $this->binary) {
             throw new \LogicException('You must define a binary prior to conversion.');
