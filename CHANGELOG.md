@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog(https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
+
+## 2.9.0 - 2026-11-30
 ### Added
 - New `Pdf::getVersion()` method returning the WeasyPrint version number (e.g. `70.0`, usable with `version_compare()`) and `Pdf::getInfo()` method returning the output of `weasyprint --info`, as forward-compatible replacements for the `version` and `info` options removed in 3.0
 - New `getTemporaryFiles()` method returning the paths of the generator's temporary files
