@@ -276,7 +276,7 @@ class AbstractGeneratorTest extends TestCase
             ->method('info')
             ->with(
                 $this->equalTo('Generate from file(s) "the_input_file" to file "the_output_file".'),
-                $this->equalTo(['command' => 'the command', 'env' => ['PATH' => '/usr/bin'], 'timeout' => 2000])
+                $this->equalTo(['command' => 'the command', 'env' => ['PATH'], 'timeout' => 2000])
             )
         ;
 
