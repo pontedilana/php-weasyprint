@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.
 ### Fixed
 - Stop the shutdown handler from keeping every generator in memory until the end of the script, which leaked memory and delayed temporary file cleanup in long-running processes
 
+### Security
+- Fix potential argument injection through boolean options (`quiet`, `pdf-forms`, ...): they now accept only `true`, `false` or `null` and throw an `InvalidArgumentException` otherwise, so a string value can no longer add WeasyPrint arguments such as `--attachment` (GHSA-c8gw-73m2-px9r, reported by [@adityasunny06help-coder](https://github.com/adityasunny06help-coder))
+
 ## 2.9.0 - 2026-11-30
 ### Added
 - New `Pdf::getVersion()` method returning the WeasyPrint version number (e.g. `70.0`, usable with `version_compare()`) and `Pdf::getInfo()` method returning the output of `weasyprint --info`, as forward-compatible replacements for the `version` and `info` options removed in 3.0
