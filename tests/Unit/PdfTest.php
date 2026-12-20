@@ -68,7 +68,7 @@ class PdfTest extends TestCase
         $testObject->setTemporaryFolder(__DIR__);
 
         $testObject->getOutputFromHtml('<html></html>', ['stylesheet' => 'html {font-size: 16px;}']);
-        $this->assertMatchesRegularExpression('/' . $q . 'emptyBinary' . $q . ' --stylesheet ' . $q . '.*' . $q . ' --timeout \d* ' . $q . '.*' . $q . ' ' . $q . '.*' . $q . '/', $testObject->getLastCommand());
+        $this->assertMatchesRegularExpression('/' . $q . 'emptyBinary' . $q . ' --stylesheet=' . $q . '.*' . $q . ' --timeout=\d* ' . $q . '.*' . $q . ' ' . $q . '.*' . $q . '/', $testObject->getLastCommand());
     }
 
     public function testThatSomethingUsingNonexistentTmpFolder(): void
@@ -259,57 +259,57 @@ class PdfTest extends TestCase
         return [
             '0 - no options' => [
                 [],
-                '/' . $q . 'emptyBinary' . $q . ' --timeout \d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
+                '/' . $q . 'emptyBinary' . $q . ' --timeout=\d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
             ],
 
             '1 - pass a single stylesheet URL' => [
                 ['stylesheet' => 'https://google.com'],
-                '/' . $q . 'emptyBinary' . $q . ' --stylesheet ' . $q . 'https:\/\/google\.com' . $q . ' --timeout \d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
+                '/' . $q . 'emptyBinary' . $q . ' --stylesheet=' . $q . 'https:\/\/google\.com' . $q . ' --timeout=\d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
             ],
 
             '2 - pass a single stylesheet file' => [
                 ['stylesheet' => __DIR__ . '/../Fixture/style1.css'],
-                '/' . $q . 'emptyBinary' . $q . ' --stylesheet ' . $q . \preg_quote(__DIR__ . '/../Fixture/style1.css', '/') . $q . ' --timeout \d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
+                '/' . $q . 'emptyBinary' . $q . ' --stylesheet=' . $q . \preg_quote(__DIR__ . '/../Fixture/style1.css', '/') . $q . ' --timeout=\d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
             ],
 
             '3 - pass two stylesheet files' => [
                 ['stylesheet' => [__DIR__ . '/../Fixture/style1.css', __DIR__ . '/../Fixture/style2.css']],
-                '/' . $q . 'emptyBinary' . $q . ' --stylesheet ' . $q . \preg_quote(__DIR__ . '/../Fixture/style1.css', '/') . $q . ' '
-                . '--stylesheet ' . $q . \preg_quote(__DIR__ . '/../Fixture/style2.css', '/') . $q . ' --timeout \d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
+                '/' . $q . 'emptyBinary' . $q . ' --stylesheet=' . $q . \preg_quote(__DIR__ . '/../Fixture/style1.css', '/') . $q . ' '
+                . '--stylesheet=' . $q . \preg_quote(__DIR__ . '/../Fixture/style2.css', '/') . $q . ' --timeout=\d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
             ],
 
             '4 - pass one stylesheet file and one inline css' => [
                 ['stylesheet' => [__DIR__ . '/../Fixture/style1.css', 'html {font-size: 24px;}']],
-                '/' . $q . 'emptyBinary' . $q . ' --stylesheet ' . $q . \preg_quote(__DIR__ . '/../Fixture/style1.css', '/') . $q . ' '
-                . '--stylesheet ' . $q . '.*php_weasyprint.*\.css' . $q . ' --timeout \d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
+                '/' . $q . 'emptyBinary' . $q . ' --stylesheet=' . $q . \preg_quote(__DIR__ . '/../Fixture/style1.css', '/') . $q . ' '
+                . '--stylesheet=' . $q . '.*php_weasyprint.*\.css' . $q . ' --timeout=\d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
             ],
 
             '5 - save the given stylesheet CSS string into a temporary file and pass that filename' => [
                 ['stylesheet' => 'html {font-size: 16px;}'],
-                '/' . $q . 'emptyBinary' . $q . ' --stylesheet ' . $q . '.*\.css' . $q . ' --timeout \d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
+                '/' . $q . 'emptyBinary' . $q . ' --stylesheet=' . $q . '.*\.css' . $q . ' --timeout=\d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
             ],
 
             '6 - save the content of the given attachment URL to a file and pass that filename' => [
                 ['attachment' => 'https://example.test/attachment-one.txt'],
-                '/' . $q . 'emptyBinary' . $q . ' --attachment ' . $q . '.*php_weasyprint.*\.temp' . $q . ' --timeout \d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
+                '/' . $q . 'emptyBinary' . $q . ' --attachment=' . $q . '.*php_weasyprint.*\.temp' . $q . ' --timeout=\d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
             ],
 
             '7 - save the content of multiple attachment URLs to files and pass those filenames' => [
                 ['attachment' => ['https://example.test/attachment-one.txt', 'https://example.test/attachment-two.txt']],
-                '/' . $q . 'emptyBinary' . $q . ' --attachment ' . $q . '.*php_weasyprint.*\.temp' . $q . ' --attachment ' . $q . '.*php_weasyprint.*\.temp' . $q . ' --timeout \d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
+                '/' . $q . 'emptyBinary' . $q . ' --attachment=' . $q . '.*php_weasyprint.*\.temp' . $q . ' --attachment=' . $q . '.*php_weasyprint.*\.temp' . $q . ' --timeout=\d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
             ],
 
             '8 - set integer, string, and boolean options' => [
                 ['pdf-variant' => 'pdf/ua-1', 'dpi' => 300, 'timeout' => 60, 'srgb' => true],
-                '/' . $q . 'emptyBinary' . $q . ' --pdf-variant ' . $q . 'pdf\/ua-1' . $q . ' --dpi 300 --timeout 60 --srgb ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
+                '/' . $q . 'emptyBinary' . $q . ' --pdf-variant=' . $q . 'pdf\/ua-1' . $q . ' --dpi=300 --timeout=60 --srgb ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
             ],
             '9 - new boolean options' => [
                 ['no-http-redirects' => true, 'fail-on-http-errors' => true, 'verbose' => true, 'debug' => true],
-                '/' . $q . 'emptyBinary' . $q . ' --timeout \d* --verbose --debug --no-http-redirects --fail-on-http-errors ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
+                '/' . $q . 'emptyBinary' . $q . ' --timeout=\d* --verbose --debug --no-http-redirects --fail-on-http-errors ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
             ],
             '10 - output intent option' => [
                 ['output-intent' => 'device-cmyk'],
-                '/' . $q . 'emptyBinary' . $q . ' --timeout \d* --output-intent ' . $q . 'device-cmyk' . $q . ' ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
+                '/' . $q . 'emptyBinary' . $q . ' --timeout=\d* --output-intent=' . $q . 'device-cmyk' . $q . ' ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
             ],
         ];
     }
@@ -320,8 +320,8 @@ class PdfTest extends TestCase
         $testObject->setTimeout(30);
         $testObject->getOutputFromHtml('<html></html>');
 
-        // Verify that --timeout 30 is in the command
-        $this->assertMatchesRegularExpression('/--timeout 30/', $testObject->getLastCommand());
+        // Verify that --timeout=30 is in the command
+        $this->assertMatchesRegularExpression('/--timeout=30/', $testObject->getLastCommand());
     }
 
     public function testDisableTimeout(): void
@@ -355,7 +355,7 @@ class PdfTest extends TestCase
         $this->assertSame(\Pontedilana\PhpWeasyPrint\AbstractGenerator::DEFAULT_TIMEOUT, $timeout->getValue($pdf));
 
         $pdf->getOutputFromHtml('<html></html>');
-        $this->assertMatchesRegularExpression('/--timeout 10/', $pdf->getLastCommand());
+        $this->assertMatchesRegularExpression('/--timeout=10/', $pdf->getLastCommand());
     }
 
     public function testRemovesLocalFilesOnDestruct(): void
@@ -381,9 +381,9 @@ class PdfTest extends TestCase
             'timeout' => 60,
         ]);
 
-        $this->assertStringContainsString('--dpi ' . \escapeshellarg('300'), $command);
-        $this->assertStringContainsString('--jpeg-quality ' . \escapeshellarg('85'), $command);
-        $this->assertStringContainsString('--timeout ' . \escapeshellarg('60'), $command);
+        $this->assertStringContainsString('--dpi=' . \escapeshellarg('300'), $command);
+        $this->assertStringContainsString('--jpeg-quality=' . \escapeshellarg('85'), $command);
+        $this->assertStringContainsString('--timeout=' . \escapeshellarg('60'), $command);
     }
 
     public function testNumericOptionsMatchTheDisplayedCommand(): void
@@ -393,12 +393,25 @@ class PdfTest extends TestCase
         $method = new \ReflectionMethod($pdf, 'buildCommandArray');
 
         $this->assertSame(
-            ['emptyBinary', '--dpi', '300', '--jpeg-quality', '85', '--timeout', '60', 'input.html', 'output.pdf'],
+            ['emptyBinary', '--dpi=300', '--jpeg-quality=85', '--timeout=60', '--', 'input.html', 'output.pdf'],
             $method->invoke($pdf, 'emptyBinary', 'input.html', 'output.pdf', $pdf->getOptions())
         );
         $this->assertSame(
-            "'emptyBinary' --dpi '300' --jpeg-quality '85' --timeout '60' 'input.html' 'output.pdf'",
+            "'emptyBinary' --dpi='300' --jpeg-quality='85' --timeout='60' -- 'input.html' 'output.pdf'",
             $pdf->getCommand('input.html', 'output.pdf')
+        );
+    }
+
+    public function testOptionValuesAndPathsCannotStartAnotherOption(): void
+    {
+        $pdf = new PdfSpy();
+        $pdf->disableTimeout();
+        $pdf->setOptions(['media-type' => '--attachment=/etc/passwd', 'stylesheet' => ['-x.css']]);
+        $method = new \ReflectionMethod($pdf, 'buildCommandArray');
+
+        $this->assertSame(
+            ['emptyBinary', '--stylesheet=-x.css', '--media-type=--attachment=/etc/passwd', '--', '--help', 'output.pdf'],
+            $method->invoke($pdf, 'emptyBinary', '--help', 'output.pdf', $pdf->getOptions())
         );
     }
 
@@ -470,7 +483,7 @@ class PdfTest extends TestCase
     {
         $pdf = new PdfSpy();
         $pdf->disableTimeout();
-        $files = ' ' . \escapeshellarg('input.html') . ' ' . \escapeshellarg('output.pdf');
+        $files = ' -- ' . \escapeshellarg('input.html') . ' ' . \escapeshellarg('output.pdf');
 
         $this->assertSame(\escapeshellarg('emptyBinary') . ' --' . $name . $files, $pdf->getCommand('input.html', 'output.pdf', [$name => true]));
         $this->assertSame(\escapeshellarg('emptyBinary') . $files, $pdf->getCommand('input.html', 'output.pdf', [$name => false]));
@@ -507,7 +520,7 @@ class PdfTest extends TestCase
         $pdf->getOutputFromHtml('<html></html>');
 
         $q = self::SHELL_ARG_QUOTE_REGEX;
-        $this->assertMatchesRegularExpression('/--pdf-variant ' . $q . 'pdf\/a-3b' . $q . '/', $pdf->getLastCommand());
+        $this->assertMatchesRegularExpression('/--pdf-variant=' . $q . 'pdf\/a-3b' . $q . '/', $pdf->getLastCommand());
     }
 
     public function testSetOptionAcceptsBackedEnumValues(): void
@@ -519,9 +532,9 @@ class PdfTest extends TestCase
         $pdf->getOutputFromHtml('<html></html>');
 
         $q = self::SHELL_ARG_QUOTE_REGEX;
-        $this->assertMatchesRegularExpression('/--pdf-variant ' . $q . 'pdf\/a-3b' . $q . '/', $pdf->getLastCommand());
-        $this->assertMatchesRegularExpression('/--media-type ' . $q . 'screen' . $q . '/', $pdf->getLastCommand());
-        $this->assertMatchesRegularExpression('/--pdf-version ' . $q . '1\.7' . $q . '/', $pdf->getLastCommand());
+        $this->assertMatchesRegularExpression('/--pdf-variant=' . $q . 'pdf\/a-3b' . $q . '/', $pdf->getLastCommand());
+        $this->assertMatchesRegularExpression('/--media-type=' . $q . 'screen' . $q . '/', $pdf->getLastCommand());
+        $this->assertMatchesRegularExpression('/--pdf-version=' . $q . '1\.7' . $q . '/', $pdf->getLastCommand());
         $this->assertSame('pdf/a-3b', $pdf->getOptions()['pdf-variant']);
         $this->assertSame('1.7', $pdf->getOptions()['pdf-version']);
     }
@@ -532,7 +545,7 @@ class PdfTest extends TestCase
         $pdf->getOutputFromHtml('<html></html>', ['pdf-variant' => PdfVariant::PdfUa1]);
 
         $q = self::SHELL_ARG_QUOTE_REGEX;
-        $this->assertMatchesRegularExpression('/--pdf-variant ' . $q . 'pdf\/ua-1' . $q . '/', $pdf->getLastCommand());
+        $this->assertMatchesRegularExpression('/--pdf-variant=' . $q . 'pdf\/ua-1' . $q . '/', $pdf->getLastCommand());
     }
 
     public function testConstrainedOptionValidatesEachArrayElement(): void

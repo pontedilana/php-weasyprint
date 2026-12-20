@@ -248,16 +248,12 @@ abstract class AbstractGenerator implements GeneratorInterface, LoggerAwareInter
                 continue;
             }
 
-            if (\is_array($option)) {
-                foreach ($option as $v) {
-                    $command .= ' --' . $key . ' ' . \escapeshellarg($v);
-                }
-            } else {
-                $command .= ' --' . $key . ' ' . \escapeshellarg((string)$option);
+            foreach (\is_array($option) ? $option : [$option] as $v) {
+                $command .= ' --' . $key . '=' . \escapeshellarg((string)$v);
             }
         }
 
-        return $command . (' ' . \escapeshellarg($input) . ' ' . \escapeshellarg($output));
+        return $command . (' -- ' . \escapeshellarg($input) . ' ' . \escapeshellarg($output));
     }
 
     /**
@@ -289,17 +285,14 @@ abstract class AbstractGenerator implements GeneratorInterface, LoggerAwareInter
                 continue;
             }
 
-            if (\is_array($option)) {
-                foreach ($option as $v) {
-                    $command[] = '--' . $key;
-                    $command[] = (string)$v;
-                }
-            } else {
-                $command[] = '--' . $key;
-                $command[] = (string)$option;
+            // One token per value: argparse never reads what follows "=" as another option.
+            foreach (\is_array($option) ? $option : [$option] as $v) {
+                $command[] = '--' . $key . '=' . $v;
             }
         }
 
+        // Paths after "--" are never read as options, even when they start with a dash.
+        $command[] = '--';
         $command[] = $input;
         $command[] = $output;
 

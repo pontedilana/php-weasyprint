@@ -28,8 +28,9 @@ and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.
 - **[BC break]** The WeasyPrint process is now executed from an argument array (`new Process([...])`) instead of a shell command string (`Process::fromShellCommandline()`). Execution no longer goes through a shell, removing shell-command injection as a class of vulnerability. The escaped string form (`getCommand()` / `buildCommand()`) is retained for logging and exception messages only.
 - **[BC break]** Overrides of `getCommand()` or `buildCommand()` no longer customize the executed command; subclasses must override `buildCommandArray()` to change execution arguments. `generate()` no longer calls `getCommand()`.
 - **[BC break]** `executeCommand()` signature changed from `executeCommand(string $command)` to `executeCommand(array $command)`. Subclasses overriding it must be updated.
+- **[BC break]** Pass each option value to WeasyPrint in the same argument as its option (`--media-type=print`), and put the input and output paths after a `--` separator, so a value or path starting with `-` can no longer be read as another option. `getCommand()` shows the same form, and overrides of `buildCommandArray()` or `executeCommand()` receive one argument per value.
 - **[BC break]** The binary executability check moved out of `getEscapedBinary()` into the new `checkBinary()` method. Subclasses overriding `getEscapedBinary()` to bypass the check (e.g. test doubles) must override `checkBinary()` instead.
-- The logged command string (`getCommand()` / `buildCommand()`) now quotes the numeric values of `dpi`, `jpeg-quality` and `timeout` like every other value; the executed arguments are unchanged.
+- The logged command string (`getCommand()` / `buildCommand()`) now quotes the numeric values of `dpi`, `jpeg-quality` and `timeout` like every other value (`--dpi='300'`).
 - Upgrade development tooling to PHPUnit 12.5; this does not add a PHPUnit dependency to applications installing the library.
 
 ### Fixed

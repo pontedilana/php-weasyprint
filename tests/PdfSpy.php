@@ -41,9 +41,9 @@ class PdfSpy extends Pdf
     {
         $this->lastCommand = \implode(' ', $command);
         $this->attachmentContents = [];
-        foreach ($command as $index => $argument) {
-            if ('--attachment' === $argument) {
-                $this->attachmentContents[] = $this->getFileContents($command[$index + 1]);
+        foreach ($command as $argument) {
+            if (\str_starts_with($argument, '--attachment=')) {
+                $this->attachmentContents[] = $this->getFileContents(\substr($argument, \strlen('--attachment=')));
             }
         }
         \file_put_contents($command[\count($command) - 1], 'output');

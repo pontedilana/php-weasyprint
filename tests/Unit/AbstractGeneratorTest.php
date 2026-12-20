@@ -523,7 +523,7 @@ class AbstractGeneratorTest extends TestCase
                 'https://the.url/',
                 '/the/path',
                 [],
-                $escapedBinary . ' ' . \escapeshellarg('https://the.url/') . ' ' . \escapeshellarg('/the/path'),
+                $escapedBinary . ' -- ' . \escapeshellarg('https://the.url/') . ' ' . \escapeshellarg('/the/path'),
             ],
             [
                 $theBinary,
@@ -534,7 +534,7 @@ class AbstractGeneratorTest extends TestCase
                     'bar' => false,
                     'baz' => [],
                 ],
-                $escapedBinary . ' ' . \escapeshellarg('https://the.url/') . ' ' . \escapeshellarg('/the/path'),
+                $escapedBinary . ' -- ' . \escapeshellarg('https://the.url/') . ' ' . \escapeshellarg('/the/path'),
             ],
             [
                 $theBinary,
@@ -545,7 +545,7 @@ class AbstractGeneratorTest extends TestCase
                     'bar' => ['barvalue1', 'barvalue2'],
                     'baz' => true,
                 ],
-                $escapedBinary . ' --foo ' . \escapeshellarg('foovalue') . ' --bar ' . \escapeshellarg('barvalue1') . ' --bar ' . \escapeshellarg('barvalue2') . ' --baz ' . \escapeshellarg('https://the.url/') . ' ' . \escapeshellarg('/the/path'),
+                $escapedBinary . ' --foo=' . \escapeshellarg('foovalue') . ' --bar=' . \escapeshellarg('barvalue1') . ' --bar=' . \escapeshellarg('barvalue2') . ' --baz -- ' . \escapeshellarg('https://the.url/') . ' ' . \escapeshellarg('/the/path'),
             ],
             [
                 $theBinary,
@@ -554,7 +554,7 @@ class AbstractGeneratorTest extends TestCase
                 [
                     'attachment' => ['/path1', '/path2'],
                 ],
-                $escapedBinary . ' --attachment ' . \escapeshellarg('/path1') . ' --attachment ' . \escapeshellarg('/path2') . ' ' . \escapeshellarg('https://the.url/') . ' ' . \escapeshellarg('/the/path'),
+                $escapedBinary . ' --attachment=' . \escapeshellarg('/path1') . ' --attachment=' . \escapeshellarg('/path2') . ' -- ' . \escapeshellarg('https://the.url/') . ' ' . \escapeshellarg('/the/path'),
             ],
         ];
     }
