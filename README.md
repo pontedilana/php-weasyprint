@@ -69,6 +69,10 @@ $pdf->setOption('stylesheet', ['/path/to/first-style.css', '/path/to/second-styl
 $pdf->setOption('attachment', ['/path/to/image.png', '/path/to/logo.jpg']);
 ```
 
+Boolean flags (for example, `quiet` and `pdf-forms`) accept only `true`, `false`, or
+`null`. Other values throw an `InvalidArgumentException` when building the command,
+including during PDF generation. Callers remain responsible for validating user input.
+
 ### Allowed URL schemes
 
 Options that accept URLs (e.g. `attachment`) may be fetched server-side by the library.

@@ -10,6 +10,28 @@ namespace Pontedilana\PhpWeasyPrint;
 class Pdf extends AbstractGenerator
 {
     /**
+     * CLI flags that do not consume a value, including deprecated flags.
+     */
+    private const BOOLEAN_OPTIONS = [
+        'presentational-hints',
+        'pdf-forms',
+        'pdf-tags',
+        'custom-metadata',
+        'uncompressed-pdf',
+        'full-fonts',
+        'hinting',
+        'optimize-images',
+        'srgb',
+        'info',
+        'quiet',
+        'verbose',
+        'debug',
+        'version',
+        'no-http-redirects',
+        'fail-on-http-errors',
+    ];
+
+    /**
      * Options removed in 3.0, with what to do instead.
      */
     private const DEPRECATED_OPTIONS = [
@@ -267,6 +289,11 @@ class Pdf extends AbstractGenerator
         $command = $this->getEscapedBinary($binary);
 
         foreach ($options as $key => $option) {
+            // Escaping cannot stop a value after a no-value flag being parsed as another option.
+            if (\in_array($key, self::BOOLEAN_OPTIONS, true) && null !== $option && !\is_bool($option)) {
+                throw new \InvalidArgumentException(\sprintf("The option '%s' accepts only bool or null.", $key));
+            }
+
             if (null === $option || false === $option) {
                 continue;
             }
