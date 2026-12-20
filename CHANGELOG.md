@@ -51,6 +51,11 @@ and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.
 - Throw `CouldNotReadFileContentException` when an attachment URL cannot be read, instead of continuing with an empty attachment when PHP warnings are not converted to exceptions.
 - Reject non-boolean values for boolean options (`quiet`, `pdf-forms`, ...) as soon as they are set, so a string value can no longer add WeasyPrint arguments such as `--attachment` (GHSA-c8gw-73m2-px9r, also fixed in 2.9.1)
 
+## 2.10.0 - 2026-12-21
+### Deprecated
+- Option values that 3.0 rejects: anything but an integer for `dpi`, `jpeg-quality` and `timeout` (decimals such as `'300.0'` included), anything but a string or a list of strings for `stylesheet`, `attachment`, `attachment-relationship`, `xmp-metadata` and `optimize-size`, and anything but a string or a number for the other options. This includes `false` and empty arrays to turn off an option that takes a value: use `null`. Each one triggers a silenced `E_USER_DEPRECATED`
+- Relying on `setTimeout()` and `disableTimeout()` to set WeasyPrint's `timeout` option: in 3.0 they set only the process timeout. Set the `timeout` option as well to keep WeasyPrint's limit
+
 ## 2.9.1 - 2026-12-20
 ### Fixed
 - Stop the shutdown handler from keeping every generator in memory until the end of the script, which leaked memory and delayed temporary file cleanup in long-running processes
