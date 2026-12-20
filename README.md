@@ -108,6 +108,28 @@ echo $pdf->getVersion(); // "70.0", usable with version_compare()
 echo $pdf->getInfo();    // output of `weasyprint --info`
 ```
 
+### Untrusted HTML
+
+WeasyPrint fetches every resource the HTML refers to: stylesheets, images, fonts and
+attachments. With HTML written by your users, a tag such as
+`<link rel="attachment" href="file:///etc/passwd">` embeds a local file in the
+generated PDF, and `http` URLs can reach hosts on your internal network (SSRF).
+The library does not filter the HTML: the checks described below only cover option
+values.
+
+If the HTML is not fully trusted, restrict the protocols WeasyPrint may fetch
+(WeasyPrint 67 or later):
+
+```php
+// Blocks file:// and other local access; keep only what your documents need.
+$pdf->setOption('allowed-protocols', 'http,https,data');
+```
+
+Files passed through `stylesheet` and `attachment` keep working, and so does the
+HTML input itself. Allowing `http` and `https` still lets the HTML reach internal
+hosts: drop them if your documents do not load remote resources, or run WeasyPrint
+where it cannot reach internal services.
+
 ### Allowed URL schemes
 
 Options that accept URLs (e.g. `attachment`) may be fetched server-side by the library.
