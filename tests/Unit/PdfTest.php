@@ -97,6 +97,23 @@ class PdfTest extends TestCase
     }
 
     /**
+     * @covers \Pontedilana\PhpWeasyPrint\Pdf::__construct
+     * @covers \Pontedilana\PhpWeasyPrint\Pdf::__destruct
+     */
+    public function testShutdownHandlerDoesNotKeepTheInstanceAlive(): void
+    {
+        $pdf = new PdfSpy();
+        $method = new \ReflectionMethod($pdf, 'createTemporaryFile');
+        (\PHP_VERSION_ID < 80100) && $method->setAccessible(true);
+        $file = $method->invoke($pdf, 'test', $pdf->getDefaultExtension());
+        $reference = \WeakReference::create($pdf);
+        unset($pdf);
+
+        $this->assertNull($reference->get());
+        $this->assertFileDoesNotExist($file);
+    }
+
+    /**
      * @dataProvider dataOptions
      */
     public function testOptions(array $options, string $expectedRegex): void
