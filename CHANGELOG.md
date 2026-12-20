@@ -17,14 +17,12 @@ and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.
 - **[BC break]** Remove the deprecated WeasyPrint options `format` and `resolution`, which are no longer supported by WeasyPrint 60+ (PNG output and these options were removed upstream). Setting them now throws an `InvalidArgumentException`
 - **[BC break]** Remove the `info` and `version` options: WeasyPrint prints the requested information and exits without writing a PDF, so every generation using them failed. Setting them now throws an `InvalidArgumentException`; use the new `Pdf::getInfo()` and `Pdf::getVersion()` methods instead
 - **[BC break]** Remove `Exception\UnsupportedWeasyPrintVersionException`, which the library never threw
-- **[BC break]** Remove `WeasyPrintOptionValues::isConstrained()`; use `[] !== WeasyPrintOptionValues::getAllowedValues($option)`
 - **[BC break]** Remove the protected `Pdf::$optionsWithContentCheck` property; inline `stylesheet` content is always saved with the `.css` extension
 
 ### Changed
 - **[BC break]** Make `temporaryFiles` private; use `getTemporaryFiles()` to inspect a snapshot of the generator's temporary file paths.
 - **[BC break]** Remove temporary HTML, output and option files when each generation call finishes, including on failure. The protected `createTemporaryFile(null, ...)` method now reserves an empty file instead of returning an unused path.
 - **[BC break]** Validate `pdf-variant` values against `WeasyPrintOptionValues`; unsupported values now throw `InvalidArgumentException` when supplied to the constructor, `setOption()`, `setOptions()` or per-call options, before WeasyPrint is executed.
-- Retain the deprecated `optimize-size` option for compatibility with WeasyPrint 60; it was deprecated in WeasyPrint 59 and removed in WeasyPrint 61
 - **[BC break]** The WeasyPrint process is now executed from an argument array (`new Process([...])`) instead of a shell command string (`Process::fromShellCommandline()`). Execution no longer goes through a shell, removing shell-command injection as a class of vulnerability. The escaped string form (`getCommand()` / `buildCommand()`) is retained for logging and exception messages only.
 - **[BC break]** Overrides of `getCommand()` or `buildCommand()` no longer customize the executed command; subclasses must override `buildCommandArray()` to change execution arguments. `generate()` no longer calls `getCommand()`.
 - **[BC break]** `executeCommand()` signature changed from `executeCommand(string $command)` to `executeCommand(array $command)`. Subclasses overriding it must be updated.

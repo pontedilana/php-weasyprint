@@ -12,17 +12,44 @@ and how to adapt your code.
 
 If you run on an older PHP or Symfony version, stay on the `2.x` branch until you can upgrade.
 
+Upgrading to the latest 2.10 release first helps: it marks most of the API removed in
+3.0 as deprecated, and the removed options and the option values 3.0 rejects trigger
+a silenced `E_USER_DEPRECATED` you can log.
+
 ### Option value validation
 
-`pdf-variant` is now validated against the values returned by
-`WeasyPrintOptionValues::getAllowedValues('pdf-variant')`. Unsupported values throw
-`InvalidArgumentException` in the constructor, `setOption()`, `setOptions()` and
-per-call options, before WeasyPrint is executed. Arrays are checked element by element.
+Each option now accepts only values of its type. Values are checked in the
+constructor, `setOption()`, `setOptions()` and per-call options, before WeasyPrint is
+executed, and any other value throws `InvalidArgumentException`:
 
-Use a supported value or a `PdfVariant` enum case. If your application previously
-handled these failures only as process errors, update it to handle
-`InvalidArgumentException` during option configuration as well. Free-form options
-such as `media-type` and `pdf-version` are not restricted to enum cases.
+| Options | Accepted values |
+|---|---|
+| Flags (`quiet`, `pdf-forms`, `presentational-hints`, ...) | `true`, `false` |
+| `dpi`, `jpeg-quality`, `timeout` | an integer, or a string of digits |
+| `stylesheet`, `attachment`, `attachment-relationship`, `xmp-metadata`, `optimize-size` | a string or a list of strings |
+| every other option | a string or a number |
+
+`null` turns any option off. `false` only works for flags, and an empty array only
+for the repeatable options in the table, which now default to an empty array
+instead of `null`:
+
+```php
+// Before (2.x)
+$pdf->getOutput($url, ['timeout' => false, 'media-type' => false]);
+
+// After (3.0)
+$pdf->getOutput($url, ['timeout' => null, 'media-type' => null]);
+```
+
+Numbers are no longer truncated: `dpi => '300.0'` or `timeout => 0.5` now throw
+instead of becoming `300` and `0`.
+
+`pdf-variant` is also validated against the values returned by
+`WeasyPrintOptionValues::getAllowedValues('pdf-variant')`. Use a supported value or a
+`PdfVariant` enum case. If your application previously handled these failures only
+as process errors, update it to handle `InvalidArgumentException` during option
+configuration as well. Free-form options such as `media-type` and `pdf-version` are
+not restricted to enum cases.
 
 ### Backed enums for option values (optional)
 
@@ -64,8 +91,6 @@ use `optimize-images` for image optimization.
 
 - `Exception\UnsupportedWeasyPrintVersionException` has been removed. The library
   never threw it; remove it from your `catch` blocks.
-- `WeasyPrintOptionValues::isConstrained($option)` has been removed. Use
-  `[] !== WeasyPrintOptionValues::getAllowedValues($option)` instead.
 - The protected `Pdf::$optionsWithContentCheck` property has been removed. Inline
   `stylesheet` content is saved to a `.css` temporary file and inline `attachment`
   content to a `.temp` one; subclasses can no longer change these extensions.
@@ -98,7 +123,7 @@ protected function executeCommand(string $command): array
 // After (3.0)
 protected function executeCommand(array $command): array
 {
-    // $command is now a list<string>, e.g. ['/usr/bin/weasyprint', '--encoding', 'utf-8', 'in.html', 'out.pdf']
+    // $command is now a list<string>, e.g. ['/usr/bin/weasyprint', '--encoding=utf-8', '--', 'in.html', 'out.pdf']
     // ...
 }
 ```
@@ -159,6 +184,14 @@ protected function checkBinary(string $binary): void
     // skip the is_executable() check
 }
 ```
+
+### Command arguments
+
+Each option value is now passed in the same argument as its option
+(`--media-type=print` instead of `--media-type`, `print`), and the input and output
+paths always follow a `--` separator. WeasyPrint can therefore never read a value or
+a path as another option. Code that reads the command array, or the string returned
+by `getCommand()`, must expect this form.
 
 ### Command string representation
 
