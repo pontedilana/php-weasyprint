@@ -45,9 +45,9 @@ class PdfTest extends TestCase
     {
         $output = $this->pdf->getOutputFromHtml('<!doctype html><h1>Qualità PDF</h1>', [
             'pdf-variant' => PdfVariant::PdfA3b,
-            'dpi' => '300.0',
-            'jpeg-quality' => '85.9',
-            'timeout' => '30.0',
+            'dpi' => '300',
+            'jpeg-quality' => 85,
+            'timeout' => '30',
             'stylesheet' => 'h1 { color: navy; }',
             'attachment' => __DIR__ . '/../Fixture/attachment-one.txt',
         ]);

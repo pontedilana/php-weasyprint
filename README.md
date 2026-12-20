@@ -74,8 +74,15 @@ $pdf->setOption('stylesheet', ['/path/to/first-style.css', '/path/to/second-styl
 $pdf->setOption('attachment', ['/path/to/image.png', '/path/to/logo.jpg']);
 ```
 
-Boolean flags (for example, `quiet` and `pdf-forms`) accept only `true`, `false`, or
-`null`. Other values throw an `InvalidArgumentException` as soon as the option is set,
+Each option accepts only values of its type, and `null` turns any option off:
+
+- boolean flags (for example `quiet` and `pdf-forms`): `true` or `false`;
+- numeric options (`dpi`, `jpeg-quality`, `timeout`): an integer, or a string of digits;
+- repeatable options (`stylesheet`, `attachment`, `attachment-relationship`,
+  `xmp-metadata`, `optimize-size`): a string or a list of strings;
+- every other option: a string or a number.
+
+Other values throw an `InvalidArgumentException` as soon as the option is set,
 including per-call options. Callers remain responsible for validating user input.
 
 For options whose value is constrained to a fixed set, you can pass a backed enum

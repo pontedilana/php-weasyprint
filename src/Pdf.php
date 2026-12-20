@@ -10,23 +10,40 @@ namespace Pontedilana\PhpWeasyPrint;
 class Pdf extends AbstractGenerator
 {
     /**
-     * CLI flags that do not consume a value.
+     * WeasyPrint options and how each one takes its value.
      */
-    private const BOOLEAN_OPTIONS = [
-        'presentational-hints',
-        'pdf-forms',
-        'pdf-tags',
-        'custom-metadata',
-        'uncompressed-pdf',
-        'full-fonts',
-        'hinting',
-        'optimize-images',
-        'srgb',
-        'quiet',
-        'verbose',
-        'debug',
-        'no-http-redirects',
-        'fail-on-http-errors',
+    private const OPTIONS = [
+        'encoding' => OptionType::Value,
+        'stylesheet' => OptionType::Repeatable,
+        'media-type' => OptionType::Value,
+        'base-url' => OptionType::Value,
+        'attachment' => OptionType::Repeatable,
+        'presentational-hints' => OptionType::Flag,
+        'pdf-identifier' => OptionType::Value, // added in WeasyPrint 56.0b1
+        'pdf-variant' => OptionType::Value, // added in WeasyPrint 56.0b1
+        'pdf-version' => OptionType::Value, // added in WeasyPrint 56.0b1
+        'pdf-forms' => OptionType::Flag, // added in WeasyPrint 58.0b1
+        'pdf-tags' => OptionType::Flag, // added in WeasyPrint 66.0
+        'custom-metadata' => OptionType::Flag, // added in WeasyPrint 56.0b1
+        'uncompressed-pdf' => OptionType::Flag, // added in WeasyPrint 59.0b1
+        'full-fonts' => OptionType::Flag, // added in WeasyPrint 59.0b1
+        'hinting' => OptionType::Flag, // added in WeasyPrint 59.0b1
+        'dpi' => OptionType::Integer, // added in WeasyPrint 59.0b1
+        'jpeg-quality' => OptionType::Integer, // added in WeasyPrint 59.0b1
+        'optimize-images' => OptionType::Flag, // no longer deprecated in WeasyPrint 59.0b1
+        'cache-folder' => OptionType::Value, // added in WeasyPrint 59.0b1
+        'timeout' => OptionType::Integer, // added in WeasyPrint 60.0
+        'srgb' => OptionType::Flag, // added in WeasyPrint 63.0, replaced by output-intent in 69.0
+        'output-intent' => OptionType::Value, // added in WeasyPrint 69.0
+        'allowed-protocols' => OptionType::Value, // added in WeasyPrint 67.0
+        'attachment-relationship' => OptionType::Repeatable, // added in WeasyPrint 68.0
+        'xmp-metadata' => OptionType::Repeatable, // added in WeasyPrint 68.0
+        'optimize-size' => OptionType::Repeatable, // deprecated in WeasyPrint 59, removed in 61
+        'quiet' => OptionType::Flag,
+        'verbose' => OptionType::Flag,
+        'debug' => OptionType::Flag,
+        'no-http-redirects' => OptionType::Flag, // added in WeasyPrint 68.0
+        'fail-on-http-errors' => OptionType::Flag, // added in WeasyPrint 68.0
     ];
 
     /**
@@ -145,7 +162,7 @@ class Pdf extends AbstractGenerator
     protected function handleOptions(array $options = []): array
     {
         foreach ($options as $option => $value) {
-            if (null === $value || false === $value) {
+            if (null === $value) {
                 // Preserve explicit overrides when the parent merges instance options.
                 continue;
             }
@@ -236,10 +253,8 @@ class Pdf extends AbstractGenerator
     }
 
     /**
-     * Validates an option value against the WeasyPrint allow-list of constrained
-     * values. Null and booleans are passed through (unset / flags). Arrays are
-     * validated element by element, so a repeatable constrained option cannot
-     * smuggle a disallowed value.
+     * Validates an option value against the option type, then against the
+     * WeasyPrint allow-list of constrained values. Null turns any option off.
      *
      * @param bool|int|string|array|null $value
      *
@@ -247,12 +262,24 @@ class Pdf extends AbstractGenerator
      */
     protected function validateOptionValue(string $name, $value): void
     {
-        // Escaping cannot stop a value after a no-value flag being parsed as another option.
-        if (\in_array($name, self::BOOLEAN_OPTIONS, true) && null !== $value && !\is_bool($value)) {
-            throw new \InvalidArgumentException(\sprintf("The option '%s' accepts only bool or null.", $name));
+        if (null === $value) {
+            return;
         }
 
-        if (null === $value || \is_bool($value)) {
+        // A value WeasyPrint does not expect, such as a string after a flag, would be read as another argument.
+        $expected = match (self::OPTIONS[$name] ?? null) {
+            OptionType::Flag => \is_bool($value) ? null : 'bool',
+            OptionType::Value => \is_string($value) || \is_int($value) || \is_float($value) ? null : 'a string, a number',
+            // A cast would silently turn '1e30', 0.5, NAN or more than 18 digits into another number.
+            OptionType::Integer => \is_int($value) || (\is_string($value) && 1 === \preg_match('/\A\d{1,18}\z/', $value)) ? null : 'an integer',
+            OptionType::Repeatable => \is_string($value) || (\is_array($value) && \array_is_list($value) && \array_filter($value, '\\is_string') === $value) ? null : 'a string, a list of strings',
+            null => null,
+        };
+        if (null !== $expected) {
+            throw new \InvalidArgumentException(\sprintf("The option '%s' accepts only %s or null.", $name, $expected));
+        }
+
+        if (\is_bool($value)) {
             return;
         }
 
@@ -267,40 +294,9 @@ class Pdf extends AbstractGenerator
 
     protected function configure(): void
     {
-        $this->addOptions([
-            // Global options
-            'encoding' => null,
-            'stylesheet' => [], // repeatable
-            'media-type' => null,
-            'base-url' => null,
-            'attachment' => [], // repeatable
-            'presentational-hints' => null,
-            'pdf-identifier' => null, // added in WeasyPrint 56.0b1
-            'pdf-variant' => null, // added in WeasyPrint 56.0b1
-            'pdf-version' => null, // added in WeasyPrint 56.0b1
-            'pdf-forms' => null, // added in WeasyPrint 58.0b1
-            'pdf-tags' => null, // added in WeasyPrint 66.0
-            'custom-metadata' => null, // added in WeasyPrint 56.0b1
-            'uncompressed-pdf' => null, // added in WeasyPrint 59.0b1
-            'full-fonts' => null, // added in WeasyPrint 59.0b1
-            'hinting' => null, // added in WeasyPrint 59.0b1
-            'dpi' => null, // added in WeasyPrint 59.0b1
-            'jpeg-quality' => null, // added in WeasyPrint 59.0b1
-            'optimize-images' => null, // no longer deprecated in WeasyPrint 59.0b1
-            'cache-folder' => null, // added in WeasyPrint 59.0b1
-            'timeout' => null, // added in WeasyPrint 60.0
-            'srgb' => null, // added in WeasyPrint 63.0, replaced by output-intent in 69.0
-            'output-intent' => null, // added in WeasyPrint 69.0
-            'allowed-protocols' => null, // added in WeasyPrint 67.0
-            'attachment-relationship' => null, // added in WeasyPrint 68.0
-            'xmp-metadata' => null, // added in WeasyPrint 68.0
-            'optimize-size' => null, // deprecated in WeasyPrint 59, removed in 61; repeatable
-            'quiet' => null,
-            'verbose' => null,
-            'debug' => null,
-            'no-http-redirects' => null,
-            'fail-on-http-errors' => null,
-        ]);
+        foreach (self::OPTIONS as $name => $type) {
+            $this->addOption($name, OptionType::Repeatable === $type ? [] : null);
+        }
     }
 
     /**
@@ -320,9 +316,8 @@ class Pdf extends AbstractGenerator
      */
     private function normalizeNumericOptions(array $options): array
     {
-        foreach (['dpi', 'jpeg-quality', 'timeout'] as $name) {
-            $value = $options[$name] ?? null;
-            if (null !== $value && !\is_bool($value) && !\is_array($value)) {
+        foreach ($options as $name => $value) {
+            if (null !== $value && OptionType::Integer === (self::OPTIONS[$name] ?? null)) {
                 $options[$name] = (int)$value;
             }
         }

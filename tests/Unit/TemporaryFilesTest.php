@@ -5,6 +5,7 @@ namespace Pontedilana\PhpWeasyPrint\Tests\Unit;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Pontedilana\PhpWeasyPrint\AbstractGenerator;
+use Pontedilana\PhpWeasyPrint\Exception\CouldNotReadFileContentException;
 use Pontedilana\PhpWeasyPrint\Pdf;
 use Pontedilana\PhpWeasyPrint\Tests\PdfSpy;
 
@@ -118,15 +119,25 @@ class TemporaryFilesTest extends TestCase
 
     public function testOptionErrorsCleanUpFilesCreatedBeforeTheError(): void
     {
-        $pdf = new PdfSpy();
+        $pdf = new class extends PdfSpy {
+            protected function getFileContents(string $filename): string
+            {
+                if ('https://example.test/missing.txt' === $filename) {
+                    throw new CouldNotReadFileContentException('Missing attachment.');
+                }
+
+                return parent::getFileContents($filename);
+            }
+        };
         $pdf->setTemporaryFolder($this->directory . '/first');
         $failure = null;
         try {
-            $pdf->getOutputFromHtml('<h1>Test</h1>', ['attachment' => ['content', ['invalid nested value']]]);
-        } catch (\TypeError $exception) {
+            // The inline attachment is saved to a temporary file before the URL fails.
+            $pdf->getOutputFromHtml('<h1>Test</h1>', ['attachment' => ['content', 'https://example.test/missing.txt']]);
+        } catch (CouldNotReadFileContentException $exception) {
             $failure = $exception;
         }
-        $this->assertInstanceOf(\TypeError::class, $failure);
+        $this->assertInstanceOf(CouldNotReadFileContentException::class, $failure);
         $this->assertSame([], $pdf->getTemporaryFiles());
         $this->assertSame([], \glob($this->directory . '/first/*'));
     }

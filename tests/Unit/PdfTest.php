@@ -120,7 +120,7 @@ class PdfTest extends TestCase
             }
         };
 
-        $pdf->getOutputFromHtml('<html></html>', ['timeout' => '60.0']);
+        $pdf->getOutputFromHtml('<html></html>', ['timeout' => '60']);
         $pdf->getOutputFromHtml('<html></html>', ['timeout' => null]);
         $pdf->getOutputFromHtml('<html></html>');
 
@@ -217,8 +217,11 @@ class PdfTest extends TestCase
         $pdf->getVersion();
     }
 
+    /**
+     * @param array<string, bool|array|null> $overrides
+     */
     #[DataProvider('disabledOptionValues')]
-    public function testPerCallOptionsCanDisableInstanceOptions(bool|array|null $disabled): void
+    public function testPerCallOptionsCanDisableInstanceOptions(array $overrides): void
     {
         $pdf = new PdfSpy();
         $pdf->setOptions([
@@ -228,13 +231,7 @@ class PdfTest extends TestCase
             'presentational-hints' => true,
         ]);
         $instanceOptions = $pdf->getOptions();
-        $pdf->getOutputFromHtml('<h1>Test</h1>', [
-            'timeout' => $disabled,
-            'stylesheet' => $disabled,
-            'attachment' => $disabled,
-            // Boolean options accept only bool or null.
-            'presentational-hints' => [] === $disabled ? false : $disabled,
-        ]);
+        $pdf->getOutputFromHtml('<h1>Test</h1>', $overrides);
 
         foreach (['timeout', 'stylesheet', 'attachment', 'presentational-hints'] as $option) {
             $this->assertStringNotContainsString('--' . $option, $pdf->getLastCommand());
@@ -249,7 +246,12 @@ class PdfTest extends TestCase
 
     public static function disabledOptionValues(): array
     {
-        return ['null' => [null], 'false' => [false], 'empty array' => [[]]];
+        $null = ['timeout' => null, 'stylesheet' => null, 'attachment' => null, 'presentational-hints' => null];
+
+        return [
+            'null' => [$null],
+            'false flag, empty lists' => [['stylesheet' => [], 'attachment' => [], 'presentational-hints' => false] + $null],
+        ];
     }
 
     public static function dataOptions(): array
@@ -389,7 +391,7 @@ class PdfTest extends TestCase
     public function testNumericOptionsMatchTheDisplayedCommand(): void
     {
         $pdf = new PdfSpy();
-        $pdf->setOptions(['dpi' => '300.0', 'jpeg-quality' => '85.9', 'timeout' => '60.0']);
+        $pdf->setOptions(['dpi' => '300', 'jpeg-quality' => 85, 'timeout' => '60']);
         $method = new \ReflectionMethod($pdf, 'buildCommandArray');
 
         $this->assertSame(
@@ -513,6 +515,91 @@ class PdfTest extends TestCase
         ];
     }
 
+    #[DataProvider('dataInvalidOptionValues')]
+    public function testOptionsRejectValuesOfTheWrongType(string $name, mixed $value, string $expected): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf("The option '%s' accepts only %s or null.", $name, $expected));
+
+        (new PdfSpy())->setOption($name, $value);
+    }
+
+    /**
+     * @return array<string, array{string, mixed, string}>
+     */
+    public static function dataInvalidOptionValues(): array
+    {
+        return [
+            'value: true' => ['media-type', true, 'a string, a number'],
+            'value: false' => ['media-type', false, 'a string, a number'],
+            'value: list' => ['media-type', ['print'], 'a string, a number'],
+            'integer: false' => ['timeout', false, 'an integer'],
+            'integer: text' => ['dpi', 'high', 'an integer'],
+            'integer: float' => ['timeout', 0.5, 'an integer'],
+            'integer: decimal string' => ['dpi', '300.0', 'an integer'],
+            'integer: exponent' => ['dpi', '1e30', 'an integer'],
+            'integer: NAN' => ['jpeg-quality', \NAN, 'an integer'],
+            'integer: too large' => ['timeout', '99999999999999999999999', 'an integer'],
+            'repeatable: true' => ['stylesheet', true, 'a string, a list of strings'],
+            'repeatable: false' => ['attachment', false, 'a string, a list of strings'],
+            'repeatable: nested list' => ['attachment', [['content']], 'a string, a list of strings'],
+            'repeatable: keyed array' => ['stylesheet', ['main' => 'h1 {}'], 'a string, a list of strings'],
+        ];
+    }
+
+    #[DataProvider('dataValidOptionValues')]
+    public function testOptionsAcceptValuesOfTheirType(string $name, mixed $value): void
+    {
+        $pdf = new PdfSpy();
+        $pdf->setOption($name, $value);
+
+        $this->assertSame($value, $pdf->getOptions()[$name]);
+    }
+
+    /**
+     * @return array<string, array{string, mixed}>
+     */
+    public static function dataValidOptionValues(): array
+    {
+        return [
+            'value' => ['media-type', 'print'],
+            'value: number' => ['pdf-version', 1.7],
+            'integer' => ['timeout', 30],
+            'integer: numeric string' => ['dpi', '300'],
+            'repeatable: string' => ['stylesheet', 'h1 {}'],
+            'repeatable: list' => ['xmp-metadata', ['first.xml', 'second.xml']],
+            'repeatable: empty list' => ['attachment', []],
+        ];
+    }
+
+    public function testOptionTypesAreCheckedWhereverOptionsAreSet(): void
+    {
+        $invalid = ['timeout' => false];
+        $attempts = [
+            'constructor' => static fn() => new Pdf('weasyprint', $invalid),
+            'setOptions' => static fn() => (new PdfSpy())->setOptions($invalid),
+            'per call' => static fn() => (new PdfSpy())->getCommand('input.html', 'output.pdf', $invalid),
+        ];
+
+        foreach ($attempts as $label => $attempt) {
+            try {
+                $attempt();
+                $this->fail(\sprintf('%s accepted an invalid value.', $label));
+            } catch (\InvalidArgumentException $exception) {
+                $this->assertSame("The option 'timeout' accepts only an integer or null.", $exception->getMessage(), $label);
+            }
+        }
+    }
+
+    public function testRepeatableOptionsDefaultToAnEmptyList(): void
+    {
+        $options = (new PdfSpy())->getOptions();
+
+        foreach (['stylesheet', 'attachment', 'attachment-relationship', 'xmp-metadata', 'optimize-size'] as $name) {
+            $this->assertSame([], $options[$name], $name);
+        }
+    }
+
     public function testWhitelistedValuesAreAccepted(): void
     {
         $pdf = new PdfSpy();
@@ -548,12 +635,12 @@ class PdfTest extends TestCase
         $this->assertMatchesRegularExpression('/--pdf-variant=' . $q . 'pdf\/ua-1' . $q . '/', $pdf->getLastCommand());
     }
 
-    public function testConstrainedOptionValidatesEachArrayElement(): void
+    public function testSingleValueOptionRejectsAList(): void
     {
         $pdf = new PdfSpy();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage("The value 'pdf/bogus' is not allowed for option 'pdf-variant'.");
+        $this->expectExceptionMessage("The option 'pdf-variant' accepts only a string, a number or null.");
 
         $pdf->setOption('pdf-variant', ['pdf/a-3b', 'pdf/bogus']);
     }
