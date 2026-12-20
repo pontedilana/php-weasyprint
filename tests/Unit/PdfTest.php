@@ -232,7 +232,8 @@ class PdfTest extends TestCase
             'timeout' => $disabled,
             'stylesheet' => $disabled,
             'attachment' => $disabled,
-            'presentational-hints' => $disabled,
+            // Boolean options accept only bool or null.
+            'presentational-hints' => [] === $disabled ? false : $disabled,
         ]);
 
         foreach (['timeout', 'stylesheet', 'attachment', 'presentational-hints'] as $option) {
@@ -419,6 +420,84 @@ class PdfTest extends TestCase
         $this->expectExceptionMessage("The value 'pdf/foo' is not allowed for option 'pdf-variant'.");
 
         $pdf->getOutputFromHtml('<html></html>', ['pdf-variant' => 'pdf/foo']);
+    }
+
+    #[DataProvider('dataBooleanOptions')]
+    public function testBooleanOptionsRejectAnInjectedArgument(string $name): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage(\sprintf("The option '%s' accepts only bool or null.", $name));
+
+        (new PdfSpy())->setOption($name, '--attachment=/etc/passwd');
+    }
+
+    #[DataProvider('dataNonBooleanValues')]
+    public function testBooleanOptionRejectsNonBooleanValues(mixed $value): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        (new PdfSpy())->getCommand('input.html', 'output.pdf', ['quiet' => $value]);
+    }
+
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function dataNonBooleanValues(): array
+    {
+        return [
+            'arguments' => [['--attachment=/etc/passwd', '--allowed-protocols=file,http,https']],
+            'integer' => [1],
+            'string boolean' => ['false'],
+            'empty array' => [[]],
+        ];
+    }
+
+    public function testGenerationRejectsInvalidBooleanOptionBeforeExecution(): void
+    {
+        $pdf = $this->getMockBuilder(PdfSpy::class)
+            ->onlyMethods(['executeCommand'])
+            ->getMock()
+        ;
+        $pdf->expects($this->never())->method('executeCommand');
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        $pdf->getOutputFromHtml('<html></html>', ['pdf-forms' => '--xmp-metadata=/etc/passwd']);
+    }
+
+    #[DataProvider('dataBooleanOptions')]
+    public function testBooleanOptionsAcceptBoolOrNull(string $name): void
+    {
+        $pdf = new PdfSpy();
+        $pdf->disableTimeout();
+        $files = ' ' . \escapeshellarg('input.html') . ' ' . \escapeshellarg('output.pdf');
+
+        $this->assertSame(\escapeshellarg('emptyBinary') . ' --' . $name . $files, $pdf->getCommand('input.html', 'output.pdf', [$name => true]));
+        $this->assertSame(\escapeshellarg('emptyBinary') . $files, $pdf->getCommand('input.html', 'output.pdf', [$name => false]));
+        $this->assertSame(\escapeshellarg('emptyBinary') . $files, $pdf->getCommand('input.html', 'output.pdf', [$name => null]));
+    }
+
+    /**
+     * @return list<array{string}>
+     */
+    public static function dataBooleanOptions(): array
+    {
+        return [
+            ['presentational-hints'],
+            ['pdf-forms'],
+            ['pdf-tags'],
+            ['custom-metadata'],
+            ['uncompressed-pdf'],
+            ['full-fonts'],
+            ['hinting'],
+            ['optimize-images'],
+            ['srgb'],
+            ['quiet'],
+            ['verbose'],
+            ['debug'],
+            ['no-http-redirects'],
+            ['fail-on-http-errors'],
+        ];
     }
 
     public function testWhitelistedValuesAreAccepted(): void

@@ -10,6 +10,26 @@ namespace Pontedilana\PhpWeasyPrint;
 class Pdf extends AbstractGenerator
 {
     /**
+     * CLI flags that do not consume a value.
+     */
+    private const BOOLEAN_OPTIONS = [
+        'presentational-hints',
+        'pdf-forms',
+        'pdf-tags',
+        'custom-metadata',
+        'uncompressed-pdf',
+        'full-fonts',
+        'hinting',
+        'optimize-images',
+        'srgb',
+        'quiet',
+        'verbose',
+        'debug',
+        'no-http-redirects',
+        'fail-on-http-errors',
+    ];
+
+    /**
      * URL schemes the library is allowed to fetch server-side for options that
      * accept URLs (e.g. `attachment`). Restricting these prevents SSRF and local
      * file disclosure (file://, php://, ftp://, ...) through an attacker-controlled
@@ -227,6 +247,11 @@ class Pdf extends AbstractGenerator
      */
     protected function validateOptionValue(string $name, $value): void
     {
+        // Escaping cannot stop a value after a no-value flag being parsed as another option.
+        if (\in_array($name, self::BOOLEAN_OPTIONS, true) && null !== $value && !\is_bool($value)) {
+            throw new \InvalidArgumentException(\sprintf("The option '%s' accepts only bool or null.", $name));
+        }
+
         if (null === $value || \is_bool($value)) {
             return;
         }

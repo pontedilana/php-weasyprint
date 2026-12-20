@@ -74,6 +74,10 @@ $pdf->setOption('stylesheet', ['/path/to/first-style.css', '/path/to/second-styl
 $pdf->setOption('attachment', ['/path/to/image.png', '/path/to/logo.jpg']);
 ```
 
+Boolean flags (for example, `quiet` and `pdf-forms`) accept only `true`, `false`, or
+`null`. Other values throw an `InvalidArgumentException` as soon as the option is set,
+including per-call options. Callers remain responsible for validating user input.
+
 For options whose value is constrained to a fixed set, you can pass a backed enum
 instead of a raw string (it is converted to its scalar value automatically):
 
