@@ -106,7 +106,7 @@ class PdfTest extends TestCase
         ], $pdf->getAttachmentContents());
     }
 
-    public function testPerCallTimeoutAlsoBoundsTheProcess(): void
+    public function testPerCallTimeoutOnlySetsTheWeasyPrintTimeout(): void
     {
         $pdf = new class extends PdfSpy {
             /** @var list<int|null> */
@@ -121,30 +121,11 @@ class PdfTest extends TestCase
         };
 
         $pdf->getOutputFromHtml('<html></html>', ['timeout' => '60']);
+        $this->assertStringContainsString('--timeout=60', $pdf->getLastCommand());
         $pdf->getOutputFromHtml('<html></html>', ['timeout' => null]);
-        $pdf->getOutputFromHtml('<html></html>');
+        $this->assertStringNotContainsString('--timeout', $pdf->getLastCommand());
 
-        // null disables only WeasyPrint's timeout: the instance process timeout stays.
-        $this->assertSame([60, 10, 10], $pdf->processTimeouts);
-        $this->assertSame(10, $pdf->getTimeout());
-    }
-
-    public function testPerCallTimeoutIsRestoredWhenGenerationFails(): void
-    {
-        $pdf = new class(\PHP_BINARY) extends Pdf {
-            protected function executeCommand(array $command): array
-            {
-                throw new \RuntimeException('Process failed to start.');
-            }
-        };
-
-        try {
-            $pdf->getOutputFromHtml('<html></html>', ['timeout' => 60]);
-            $this->fail('The process failure must be reported.');
-        } catch (\RuntimeException $exception) {
-            $this->assertSame('Process failed to start.', $exception->getMessage());
-        }
-        $this->assertSame(10, $pdf->getTimeout());
+        $this->assertSame([10, 10], $pdf->processTimeouts);
     }
 
     public function testAttachmentDownloadsAreBoundByTheTimeoutOption(): void
@@ -316,48 +297,51 @@ class PdfTest extends TestCase
         ];
     }
 
-    public function testSetTimeoutConfiguresBothProcessAndWeasyPrintTimeout(): void
+    public function testProcessAndWeasyPrintTimeoutsAreIndependent(): void
     {
-        $testObject = new PdfSpy();
-        $testObject->setTimeout(30);
-        $testObject->getOutputFromHtml('<html></html>');
+        foreach ([true, false] as $processFirst) {
+            $pdf = new PdfSpy();
+            if ($processFirst) {
+                $pdf->setTimeout(30);
+                $pdf->setOption('timeout', 50);
+            } else {
+                $pdf->setOption('timeout', 50);
+                $pdf->setTimeout(30);
+            }
+            $pdf->getOutputFromHtml('<html></html>');
 
-        // Verify that --timeout=30 is in the command
-        $this->assertMatchesRegularExpression('/--timeout=30/', $testObject->getLastCommand());
+            $this->assertSame(30, $pdf->getTimeout());
+            $this->assertStringContainsString('--timeout=50', $pdf->getLastCommand());
+        }
     }
 
     public function testDisableTimeout(): void
     {
-        $testObject = new PdfSpy();
-        $testObject->disableTimeout();
-        $testObject->getOutputFromHtml('<html></html>');
+        $pdf = new PdfSpy();
+        $pdf->disableTimeout();
+        $pdf->getOutputFromHtml('<html></html>');
 
-        $q = self::SHELL_ARG_QUOTE_REGEX;
-        $expectedRegex = '/' . $q . 'emptyBinary' . $q . ' ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/';
+        $this->assertNull($pdf->getTimeout());
+        $this->assertStringContainsString('--timeout=10', $pdf->getLastCommand());
 
-        $this->assertMatchesRegularExpression($expectedRegex, $testObject->getLastCommand());
+        $pdf = new PdfSpy();
+        $pdf->setOption('timeout', null);
+        $pdf->getOutputFromHtml('<html></html>');
 
-        $testObject2 = new PdfSpy();
-        $testObject2->setOption('timeout', null);
-        $testObject2->getOutputFromHtml('<html></html>');
-
-        $this->assertMatchesRegularExpression($expectedRegex, $testObject2->getLastCommand());
+        $this->assertSame(10, $pdf->getTimeout());
+        $this->assertStringNotContainsString('--timeout', $pdf->getLastCommand());
     }
 
-    public function testResetOptionsRestoresBothTimeouts(): void
+    public function testResetOptionsRestoresTheWeasyPrintTimeoutOnly(): void
     {
         $pdf = new PdfSpy();
         $pdf->setTimeout(30);
-        $pdf->setOption('media-type', 'screen');
+        $pdf->setOptions(['timeout' => 50, 'media-type' => 'screen']);
         $pdf->resetOptions();
 
-        $this->assertSame(\Pontedilana\PhpWeasyPrint\AbstractGenerator::DEFAULT_TIMEOUT, $pdf->getOptions()['timeout']);
+        $this->assertSame(Pdf::DEFAULT_REQUEST_TIMEOUT, $pdf->getOptions()['timeout']);
         $this->assertNull($pdf->getOptions()['media-type']);
-        $timeout = new \ReflectionProperty(\Pontedilana\PhpWeasyPrint\AbstractGenerator::class, 'timeout');
-        $this->assertSame(\Pontedilana\PhpWeasyPrint\AbstractGenerator::DEFAULT_TIMEOUT, $timeout->getValue($pdf));
-
-        $pdf->getOutputFromHtml('<html></html>');
-        $this->assertMatchesRegularExpression('/--timeout=10/', $pdf->getLastCommand());
+        $this->assertSame(30, $pdf->getTimeout());
     }
 
     public function testRemovesLocalFilesOnDestruct(): void
@@ -407,7 +391,7 @@ class PdfTest extends TestCase
     public function testOptionValuesAndPathsCannotStartAnotherOption(): void
     {
         $pdf = new PdfSpy();
-        $pdf->disableTimeout();
+        $pdf->setOption('timeout', null);
         $pdf->setOptions(['media-type' => '--attachment=/etc/passwd', 'stylesheet' => ['-x.css']]);
         $method = new \ReflectionMethod($pdf, 'buildCommandArray');
 
@@ -484,7 +468,7 @@ class PdfTest extends TestCase
     public function testBooleanOptionsAcceptBoolOrNull(string $name): void
     {
         $pdf = new PdfSpy();
-        $pdf->disableTimeout();
+        $pdf->setOption('timeout', null);
         $files = ' -- ' . \escapeshellarg('input.html') . ' ' . \escapeshellarg('output.pdf');
 
         $this->assertSame(\escapeshellarg('emptyBinary') . ' --' . $name . $files, $pdf->getCommand('input.html', 'output.pdf', [$name => true]));

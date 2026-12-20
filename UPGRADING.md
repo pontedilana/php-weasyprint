@@ -51,6 +51,41 @@ as process errors, update it to handle `InvalidArgumentException` during option
 configuration as well. Free-form options such as `media-type` and `pdf-version` are
 not restricted to enum cases.
 
+### Process and WeasyPrint timeouts are separate
+
+In 2.x, `setTimeout()` set both the process timeout and WeasyPrint's `timeout` option.
+In 3.0 each has its own setting, and the order of the calls no longer matters:
+
+| | 2.x | 3.0 |
+|---|---|---|
+| `setTimeout(30)` | process 30 s, WeasyPrint 30 s | process 30 s, WeasyPrint unchanged |
+| `disableTimeout()` | no process limit, no WeasyPrint limit | no process limit, WeasyPrint unchanged |
+| `setOption('timeout', 30)` | WeasyPrint 30 s, until the next `setTimeout()` | WeasyPrint 30 s |
+| `resetOptions()` | WeasyPrint timeout removed | WeasyPrint back to 10 s, process unchanged |
+
+Both still default to 10 seconds. If you called `setTimeout()` or `disableTimeout()`
+and want the old behaviour, set the option as well:
+
+```php
+// Before (2.x)
+$pdf->setTimeout(30);
+
+// After (3.0)
+$pdf->setTimeout(30);           // the whole process
+$pdf->setOption('timeout', 30); // each HTTP request
+
+// Before (2.x)
+$pdf->disableTimeout();
+
+// After (3.0)
+$pdf->disableTimeout();
+$pdf->setOption('timeout', null);
+```
+
+A per-call `timeout` option still changes only WeasyPrint's timeout for that call.
+To give one call more time to run, change the process timeout around it with
+`setTimeout()`.
+
 ### Backed enums for option values (optional)
 
 `Enum\PdfVariant`, `Enum\MediaType` and `Enum\PdfVersion` are now available and accepted by `setOption()`,

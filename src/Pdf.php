@@ -10,6 +10,12 @@ namespace Pontedilana\PhpWeasyPrint;
 class Pdf extends AbstractGenerator
 {
     /**
+     * Default WeasyPrint `timeout` option: seconds allowed for each HTTP request.
+     * The process itself is bounded separately, by setTimeout().
+     */
+    public const DEFAULT_REQUEST_TIMEOUT = 10;
+
+    /**
      * WeasyPrint options and how each one takes its value.
      */
     private const OPTIONS = [
@@ -79,34 +85,13 @@ class Pdf extends AbstractGenerator
     public function generate(string $input, string $output, array $options = [], bool $overwrite = false): void
     {
         $existingFiles = $this->getTemporaryFiles();
-        $processTimeout = $this->getTimeout();
         try {
-            // A per-call timeout bounds the process too, as setTimeout() does for the instance.
-            $callTimeout = self::toSeconds($options['timeout'] ?? null);
-            if (null !== $callTimeout) {
-                parent::setTimeout($callTimeout);
-            }
             $options = $this->handleOptions($this->mergeOptions($options));
 
             parent::generate($input, $output, $options, $overwrite);
         } finally {
-            parent::setTimeout($processTimeout);
             $this->removeTemporaryFilesAfter($existingFiles);
         }
-    }
-
-    public function setTimeout(?int $timeout): self
-    {
-        parent::setTimeout($timeout);
-        $this->setOption('timeout', $timeout);
-
-        return $this;
-    }
-
-    public function resetOptions(): void
-    {
-        parent::resetOptions();
-        $this->setTimeout(self::DEFAULT_TIMEOUT);
     }
 
     /**
@@ -295,7 +280,11 @@ class Pdf extends AbstractGenerator
     protected function configure(): void
     {
         foreach (self::OPTIONS as $name => $type) {
-            $this->addOption($name, OptionType::Repeatable === $type ? [] : null);
+            $this->addOption($name, match (true) {
+                OptionType::Repeatable === $type => [],
+                'timeout' === $name => self::DEFAULT_REQUEST_TIMEOUT,
+                default => null,
+            });
         }
     }
 

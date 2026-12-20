@@ -172,8 +172,8 @@ $pdf->setOption('media-type', 'screen');
 $pdf->resetOptions();
 ```
 
-For `Pdf`, this also restores the default 10-second timeout for both Symfony Process
-and the WeasyPrint `--timeout` option.
+For `Pdf`, this restores the default 10-second WeasyPrint `timeout` option; the process
+timeout set with `setTimeout()` is not an option and is left unchanged.
 
 ### Temporary files
 
@@ -189,44 +189,41 @@ Destruction and shutdown also attempt cleanup.
 
 ### Timeouts
 
-A default timeout of 10 seconds is set for the WeasyPrint process to prevent orphaned or hanging processes.  
-This is a defensive measure that applies in most cases and helps ensure system stability.
+PhpWeasyPrint has two independent timeouts, both 10 seconds by default:
 
-You can change the timeout with the `setTimeout()` method:
+| | Process timeout | WeasyPrint `timeout` option |
+|---|---|---|
+| Limits | the whole generation, from start to finish | each HTTP request WeasyPrint makes (stylesheets, images, fonts...) and each attachment download |
+| When it expires | the process is stopped and no PDF is produced | that resource is skipped, or rendering fails with `fail-on-http-errors` |
+| Set with | `setTimeout()`, `disableTimeout()` | the `timeout` option |
 
 ```php
 $pdf = new Pdf('/usr/local/bin/weasyprint');
-$pdf->setTimeout(30); // 30 seconds
+$pdf->setTimeout(60);              // the whole generation may take up to 60 seconds
+$pdf->setOption('timeout', 5);     // each HTTP request may take up to 5 seconds
+
+$pdf->getOutput('https://example.com/report', ['timeout' => 20]); // this call only
 ```
 
-The timeout can be disabled entirely using either of the following:
+The order of the calls does not matter: each one changes only its own timeout.
+
+The process timeout is the one that protects you from hanging or runaway processes,
+so keep it longer than the request timeout: a document loading several slow
+resources can hit the process timeout while each request is still within its own.
+
+Disable them separately:
 
 ```php
-$pdf->setTimeout(null);
-// or
-$pdf->disableTimeout();
+$pdf->disableTimeout();            // or setTimeout(null): no limit on the process
+$pdf->setOption('timeout', null);  // no limit on WeasyPrint's requests
 ```
 
-This is especially useful if you're running inside a *queue worker*, *job runner*, or other environments that already handle timeouts (e.g. Symfony Messenger, Laravel Queue, Supervisor).  
-Disabling the internal timeout in those cases avoids conflicts with higher-level timeout strategies.
+Disable the process timeout if you run inside a *queue worker*, *job runner* or other
+environment that already enforces one (e.g. Symfony Messenger, Laravel Queue,
+Supervisor), to avoid conflicting limits.
 
-> **Note:**  
-> The `setTimeout()` method affects **both**:
-> - how long the process is allowed to run before being forcibly stopped, and
-> - the `--timeout` option passed to the WeasyPrint command-line tool.
->
-> If you only want to disable WeasyPrint's own timeout (while keeping the execution time limit), use:
->
-> ```php
-> $pdf->setOption('timeout', null);
-> ```
-
-A `timeout` passed as a per-call option applies to that call only, again to both
-limits (and to attachment URL downloads):
-
-```php
-$pdf->getOutput('https://example.com/large-report', ['timeout' => 60]);
-```
+`resetOptions()` restores the `timeout` option to 10 seconds and leaves the process
+timeout as it is.
 
 ## Differences with Snappy
 
