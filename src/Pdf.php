@@ -32,6 +32,16 @@ class Pdf extends AbstractGenerator
     ];
 
     /**
+     * Options that take an integer in 3.0.
+     */
+    private const INTEGER_OPTIONS = ['dpi', 'jpeg-quality', 'timeout'];
+
+    /**
+     * Options that take one or more values in 3.0.
+     */
+    private const REPEATABLE_OPTIONS = ['stylesheet', 'attachment', 'attachment-relationship', 'xmp-metadata', 'optimize-size'];
+
+    /**
      * Options removed in 3.0, with what to do instead.
      */
     private const DEPRECATED_OPTIONS = [
@@ -333,11 +343,34 @@ class Pdf extends AbstractGenerator
      */
     private function triggerOptionDeprecation(string $name, $value): void
     {
-        if (null === $value || false === $value || !isset(self::DEPRECATED_OPTIONS[$name])) {
+        if (null === $value) {
             return;
         }
 
-        @\trigger_error(\sprintf('Since pontedilana/php-weasyprint 2.9: the "%s" option is deprecated and will be removed in 3.0, %s.', $name, self::DEPRECATED_OPTIONS[$name]), \E_USER_DEPRECATED);
+        if (isset(self::DEPRECATED_OPTIONS[$name])) {
+            if (false !== $value) {
+                @\trigger_error(\sprintf('Since pontedilana/php-weasyprint 2.9: the "%s" option is deprecated and will be removed in 3.0, %s.', $name, self::DEPRECATED_OPTIONS[$name]), \E_USER_DEPRECATED);
+            }
+
+            return;
+        }
+
+        // Flags already reject other values; unknown names fail in the parent.
+        if (\in_array($name, self::BOOLEAN_OPTIONS, true) || !\array_key_exists($name, $this->getOptions())) {
+            return;
+        }
+
+        if (\in_array($name, self::INTEGER_OPTIONS, true)) {
+            $expected = \is_int($value) || (\is_string($value) && 1 === \preg_match('/\A\d{1,18}\z/', $value)) ? null : 'an integer';
+        } elseif (\in_array($name, self::REPEATABLE_OPTIONS, true)) {
+            $expected = \is_string($value) || (\is_array($value) && \array_values($value) === $value && \array_filter($value, '\\is_string') === $value) ? null : 'a string, a list of strings';
+        } else {
+            $expected = \is_string($value) || \is_int($value) || \is_float($value) ? null : 'a string, a number';
+        }
+
+        if (null !== $expected) {
+            @\trigger_error(\sprintf('Since pontedilana/php-weasyprint 2.10: passing %s to the "%s" option is deprecated, 3.0 accepts only %s or null%s.', \is_scalar($value) ? \var_export($value, true) : \gettype($value), $name, $expected, false === $value || [] === $value ? ' (use null to turn the option off)' : ''), \E_USER_DEPRECATED);
+        }
     }
 
     private function setOptionsWithContentCheck(): void

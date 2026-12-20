@@ -575,6 +575,39 @@ class PdfTest extends TestCase
     }
 
     /**
+     * @covers \Pontedilana\PhpWeasyPrint\Pdf::setOption
+     * @covers \Pontedilana\PhpWeasyPrint\Pdf::generate
+     */
+    public function testOptionValuesRejectedIn30TriggerADeprecation(): void
+    {
+        $deprecations = [];
+        \set_error_handler(static function(int $level, string $message) use (&$deprecations): bool {
+            $deprecations[] = $message;
+
+            return true;
+        }, \E_USER_DEPRECATED);
+
+        try {
+            $pdf = new PdfSpy();
+            $pdf->setOption('timeout', false);
+            $pdf->setOption('dpi', '300.0');
+            $pdf->setOption('stylesheet', ['main' => 'h1 {}']);
+            $pdf->getOutputFromHtml('<html></html>', ['media-type' => false]);
+            // Values 3.0 accepts.
+            $pdf->setOptions(['timeout' => '30', 'jpeg-quality' => 85, 'stylesheet' => [], 'attachment' => 'content', 'pdf-version' => '1.7', 'media-type' => null, 'quiet' => true]);
+        } finally {
+            \restore_error_handler();
+        }
+
+        $this->assertSame([
+            'Since pontedilana/php-weasyprint 2.10: passing false to the "timeout" option is deprecated, 3.0 accepts only an integer or null (use null to turn the option off).',
+            'Since pontedilana/php-weasyprint 2.10: passing \'300.0\' to the "dpi" option is deprecated, 3.0 accepts only an integer or null.',
+            'Since pontedilana/php-weasyprint 2.10: passing array to the "stylesheet" option is deprecated, 3.0 accepts only a string, a list of strings or null.',
+            'Since pontedilana/php-weasyprint 2.10: passing false to the "media-type" option is deprecated, 3.0 accepts only a string, a number or null (use null to turn the option off).',
+        ], $deprecations);
+    }
+
+    /**
      * @covers \Pontedilana\PhpWeasyPrint\Pdf::getVersion
      * @covers \Pontedilana\PhpWeasyPrint\Pdf::getInfo
      */

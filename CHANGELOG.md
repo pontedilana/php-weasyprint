@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog(https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
+### Deprecated
+- Option values that 3.0 rejects: anything but an integer for `dpi`, `jpeg-quality` and `timeout` (decimals such as `'300.0'` included), anything but a string or a list of strings for `stylesheet`, `attachment`, `attachment-relationship`, `xmp-metadata` and `optimize-size`, and anything but a string or a number for the other options. This includes `false` and empty arrays to turn off an option that takes a value: use `null`. Each one triggers a silenced `E_USER_DEPRECATED`
+- Relying on `setTimeout()` and `disableTimeout()` to set WeasyPrint's `timeout` option: in 3.0 they set only the process timeout. Set the `timeout` option as well to keep WeasyPrint's limit
 
 ## 2.9.1 - 2026-12-20
 ### Fixed

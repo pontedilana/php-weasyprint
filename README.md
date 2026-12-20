@@ -73,6 +73,14 @@ Boolean flags (for example, `quiet` and `pdf-forms`) accept only `true`, `false`
 `null`. Other values throw an `InvalidArgumentException` when building the command,
 including during PDF generation. Callers remain responsible for validating user input.
 
+3.0 checks every option against its type: `dpi`, `jpeg-quality` and `timeout` take an
+integer, `stylesheet`, `attachment`, `attachment-relationship`, `xmp-metadata` and
+`optimize-size` a string or a list of strings, and the other options a string or a
+number. `null` turns any option off, `false` only a flag and an empty array only a
+repeatable option. Since 2.10, a value 3.0 will reject, such as
+`false` to turn off `timeout` or `'300.0'` for `dpi`, triggers a silenced
+`E_USER_DEPRECATED` you can log to find it.
+
 ### Allowed URL schemes
 
 Options that accept URLs (e.g. `attachment`) may be fetched server-side by the library.
@@ -148,6 +156,16 @@ Disabling the internal timeout in those cases avoids conflicts with higher-level
 >
 > ```php
 > $pdf->setOption('timeout', null);
+> ```
+
+> **Changing in 3.0:**
+> `setTimeout()` and `disableTimeout()` will set only the process timeout, and the
+> `timeout` option only WeasyPrint's timeout for each HTTP request. To keep both
+> limits after upgrading, set the option too:
+>
+> ```php
+> $pdf->setTimeout(30);
+> $pdf->setOption('timeout', 30);
 > ```
 
 ## Differences with Snappy
