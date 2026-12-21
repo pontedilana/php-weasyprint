@@ -53,11 +53,11 @@ class Pdf extends AbstractGenerator
     ];
 
     /**
-     * URL schemes the library is allowed to fetch server-side for options that
-     * accept URLs (e.g. `attachment`). Restricting these prevents SSRF and local
-     * file disclosure (file://, php://, ftp://, ...) through an attacker-controlled
-     * option value: a URL with a non-allowed scheme is treated as inline content
-     * instead of being fetched.
+     * URL schemes passed to WeasyPrint as URLs, which it then fetches, for the
+     * `stylesheet` and `attachment` options. Restricting these prevents SSRF and
+     * local file disclosure (file://, php://, ftp://, ...) through an
+     * attacker-controlled option value: a URL with a non-allowed scheme is saved
+     * as inline content instead.
      *
      * @var list<string>
      */
