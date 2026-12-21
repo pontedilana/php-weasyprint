@@ -50,6 +50,13 @@ and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.
 - Throw `CouldNotReadFileContentException` when an attachment URL cannot be read, instead of continuing with an empty attachment when PHP warnings are not converted to exceptions.
 - Reject non-boolean values for boolean options (`quiet`, `pdf-forms`, ...) as soon as they are set, so a string value can no longer add WeasyPrint arguments such as `--attachment` (GHSA-c8gw-73m2-px9r, also fixed in 2.9.1)
 
+## 2.10.1 - 2026-12-21
+### Security
+- Treat `file://` values of `stylesheet` and `attachment` like any other scheme missing from the allow-list: they are saved as inline content instead of being passed to WeasyPrint, which read the local file and embedded it as an attachment (GHSA-cx6c-r9xv-pxr8). Use the plain path, or add `file` to the allowed schemes.
+- Pass `attachment` URLs to WeasyPrint instead of downloading them in PHP, like `stylesheet` URLs: the download followed redirects, ignored WeasyPrint's `allowed-protocols`, `no-http-redirects` and `timeout` options, and read the whole response into memory (GHSA-cx6c-r9xv-pxr8). An unreadable URL is now reported by WeasyPrint, and fails the generation only with `fail-on-http-errors`.
+- Stop probing `stylesheet` and `attachment` values that are UNC paths (`\\host\share\file`, `//host/share/file`) with `is_file()`, which on Windows connected to the host over SMB (GHSA-cx6c-r9xv-pxr8). Such values are now treated as inline content.
+- Reject an output path that is a dangling symbolic link; WeasyPrint wrote through it, creating the file the link pointed to.
+
 ## 2.10.0 - 2026-12-21
 ### Deprecated
 - Option values that 3.0 rejects: anything but an integer for `dpi`, `jpeg-quality` and `timeout` (decimals such as `'300.0'` included), anything but a string or a list of strings for `stylesheet`, `attachment`, `attachment-relationship`, `xmp-metadata` and `optimize-size`, and anything but a string or a number for the other options. This includes `false` and empty arrays to turn off an option that takes a value: use `null`. Each one triggers a silenced `E_USER_DEPRECATED`
