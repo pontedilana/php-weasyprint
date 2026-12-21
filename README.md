@@ -108,17 +108,19 @@ echo $pdf->getVersion(); // "70.0", usable with version_compare()
 echo $pdf->getInfo();    // output of `weasyprint --info`
 ```
 
-### Untrusted HTML
+### Untrusted input
 
-WeasyPrint fetches every resource the HTML refers to: stylesheets, images, fonts and
-attachments. With HTML written by your users, a tag such as
+The library runs WeasyPrint with an argument list, never through a shell, and checks
+the type of every option value, so no value can add arguments to the command. What
+WeasyPrint does with a value it accepts is up to WeasyPrint: many inputs name files
+or URLs that it reads and embeds in the PDF.
+
+**HTML.** WeasyPrint fetches every resource the HTML refers to: stylesheets, images,
+fonts and attachments. With HTML written by your users, a tag such as
 `<link rel="attachment" href="file:///etc/passwd">` embeds a local file in the
 generated PDF, and `http` URLs can reach hosts on your internal network (SSRF).
-The library does not filter the HTML: the checks described below only cover option
-values.
-
-If the HTML is not fully trusted, restrict the protocols WeasyPrint may fetch
-(WeasyPrint 67 or later):
+The library does not filter the HTML. If it is not fully trusted, restrict the
+protocols WeasyPrint may fetch (WeasyPrint 67 or later):
 
 ```php
 // Blocks file:// and other local access; keep only what your documents need.
@@ -129,6 +131,26 @@ Files passed through `stylesheet` and `attachment` keep working, and so does the
 HTML input itself. Allowing `http` and `https` still lets the HTML reach internal
 hosts: drop them if your documents do not load remote resources, or run WeasyPrint
 where it cannot reach internal services.
+
+**Paths, URLs and options.** Never pass a user's value unchecked to:
+
+- the input of `generate()` or `getOutput()`: a local path is read even with
+  `allowed-protocols` set, and a URL is fetched like the HTML resources. Fetch the
+  page yourself and use `generateFromHtml()`, or check the scheme and host first;
+- the output path: it decides where the PDF is written;
+- `stylesheet` and `attachment`: a value naming an existing local file is read and,
+  for `attachment`, embedded in the PDF. An `http` or `https` value is fetched by
+  WeasyPrint, from any host it can reach, and an attachment's response is embedded
+  too: `allowed-protocols` and `no-http-redirects` apply, a plain path ignores them.
+  Text that only looks like content is still treated as a path when such a file
+  exists, so do not pass user text as inline content either;
+- `xmp-metadata`: WeasyPrint reads the file or URL it names and embeds it in PDF/A,
+  PDF/UA and PDF/X documents;
+- `base-url`, `allowed-protocols` and `cache-folder`: they change which resources
+  WeasyPrint loads and where it writes its cache.
+
+Exception messages hold the command, its option values and WeasyPrint's output, and
+so do the logs: show them to developers, not to users.
 
 ### Allowed URL schemes
 
