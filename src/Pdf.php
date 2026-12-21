@@ -210,19 +210,19 @@ class Pdf extends AbstractGenerator
 
         $returnOptions = [];
         foreach ($value as $item) {
-            // is_file() on a stream wrapper reaches the network (ftp://) or deserializes PHAR metadata
-            // on PHP < 8 (phar://) before the scheme allow-list applies: only plain paths and file:// URLs are probed.
-            $isWrapper = \is_string($item) && false !== \strpos($item, '://') && 0 !== \stripos($item, 'file://');
-            $saveToTempFile = ($isWrapper || !$this->isFile($item)) && !$this->isOptionUrl($item);
-            $fetchUrlContent = 'attachment' === $option && $this->isOptionUrl($item);
-            if ($saveToTempFile || $fetchUrlContent) {
-                $fileContent = $fetchUrlContent ? \file_get_contents($item) : $item;
+            // Only local paths are probed: is_file() on a stream wrapper reaches the network (ftp://)
+            // or deserializes PHAR metadata on PHP < 8 (phar://), a UNC path (\\host\share) connects
+            // to the host, and a file:// URL would bypass the scheme allow-list.
+            $isRemote = \is_string($item)
+                && (false !== \strpos($item, '://') || 0 === \strpos($item, '\\\\') || 0 === \strpos($item, '//'));
+            if ($this->isOptionUrl($item) || (!$isRemote && $this->isFile($item))) {
+                // URLs are fetched by WeasyPrint, under its allowed-protocols, no-http-redirects and timeout options.
+                $returnOptions[] = $item;
+            } else {
                 $returnOptions[] = $this->createTemporaryFile(
-                    $fileContent,
+                    $item,
                     $this->optionsWithContentCheck[$option] ?? 'temp'
                 );
-            } else {
-                $returnOptions[] = $item;
             }
         }
 
