@@ -92,18 +92,21 @@ class PdfTest extends TestCase
         $this->assertMatchesRegularExpression($expectedRegex, $testObject->getLastCommand());
     }
 
-    public function testAttachmentUrlsPreserveDownloadedContents(): void
+    public function testAttachmentUrlsArePassedToWeasyPrint(): void
     {
-        $pdf = new PdfSpy();
-        $pdf->getOutputFromHtml('<html></html>', ['attachment' => [
-            'https://example.test/attachment-one.txt',
-            'https://example.test/attachment-two.txt',
-        ]]);
+        $pdf = new class extends PdfSpy {
+            protected function getFileContents(string $filename): string
+            {
+                if (\str_contains($filename, '://')) {
+                    throw new \LogicException('The library must not download ' . $filename);
+                }
 
-        $this->assertSame([
-            \file_get_contents(__DIR__ . '/../Fixture/attachment-one.txt'),
-            \file_get_contents(__DIR__ . '/../Fixture/attachment-two.txt'),
-        ], $pdf->getAttachmentContents());
+                return parent::getFileContents($filename);
+            }
+        };
+        $pdf->getOutputFromHtml('<html></html>', ['attachment' => ['https://example.test/one.txt', 'HTTP://example.test/two.txt']]);
+
+        $this->assertStringContainsString('--attachment=https://example.test/one.txt --attachment=HTTP://example.test/two.txt ', $pdf->getLastCommand());
     }
 
     public function testPerCallTimeoutOnlySetsTheWeasyPrintTimeout(): void
@@ -126,30 +129,6 @@ class PdfTest extends TestCase
         $this->assertStringNotContainsString('--timeout', $pdf->getLastCommand());
 
         $this->assertSame([10, 10], $pdf->processTimeouts);
-    }
-
-    public function testAttachmentDownloadsAreBoundByTheTimeoutOption(): void
-    {
-        $pdf = new class extends PdfSpy {
-            public ?string $socketTimeout = null;
-
-            protected function getFileContents(string $filename): string
-            {
-                if (\str_starts_with($filename, 'https://')) {
-                    $this->socketTimeout = (string)\ini_get('default_socket_timeout');
-                }
-
-                return parent::getFileContents($filename);
-            }
-        };
-        $before = \ini_get('default_socket_timeout');
-        $pdf->getOutputFromHtml('<html></html>', [
-            'timeout' => 7,
-            'attachment' => 'https://example.test/attachment-one.txt',
-        ]);
-
-        $this->assertSame('7', $pdf->socketTimeout);
-        $this->assertSame($before, \ini_get('default_socket_timeout'));
     }
 
     public function testVersionAndInfoReturnTheBinaryOutput(): void
@@ -272,14 +251,9 @@ class PdfTest extends TestCase
                 '/' . $q . 'emptyBinary' . $q . ' --stylesheet=' . $q . '.*\.css' . $q . ' --timeout=\d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
             ],
 
-            '6 - save the content of the given attachment URL to a file and pass that filename' => [
+            '6 - pass an attachment URL to WeasyPrint' => [
                 ['attachment' => 'https://example.test/attachment-one.txt'],
-                '/' . $q . 'emptyBinary' . $q . ' --attachment=' . $q . '.*php_weasyprint.*\.temp' . $q . ' --timeout=\d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
-            ],
-
-            '7 - save the content of multiple attachment URLs to files and pass those filenames' => [
-                ['attachment' => ['https://example.test/attachment-one.txt', 'https://example.test/attachment-two.txt']],
-                '/' . $q . 'emptyBinary' . $q . ' --attachment=' . $q . '.*php_weasyprint.*\.temp' . $q . ' --attachment=' . $q . '.*php_weasyprint.*\.temp' . $q . ' --timeout=\d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
+                '/' . $q . 'emptyBinary' . $q . ' --attachment=' . $q . 'https:\/\/example\.test\/attachment-one\.txt' . $q . ' --timeout=\d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
             ],
 
             '8 - set integer, string, and boolean options' => [

@@ -5,7 +5,6 @@ namespace Pontedilana\PhpWeasyPrint\Tests\Unit;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Pontedilana\PhpWeasyPrint\AbstractGenerator;
-use Pontedilana\PhpWeasyPrint\Exception\CouldNotReadFileContentException;
 use Pontedilana\PhpWeasyPrint\Pdf;
 use Pontedilana\PhpWeasyPrint\Tests\PdfSpy;
 
@@ -120,24 +119,24 @@ class TemporaryFilesTest extends TestCase
     public function testOptionErrorsCleanUpFilesCreatedBeforeTheError(): void
     {
         $pdf = new class extends PdfSpy {
-            protected function getFileContents(string $filename): string
+            protected function createTemporaryFile(?string $content = null, ?string $extension = null): string
             {
-                if ('https://example.test/missing.txt' === $filename) {
-                    throw new CouldNotReadFileContentException('Missing attachment.');
+                if ('fails' === $content) {
+                    throw new \RuntimeException('Could not write the attachment.');
                 }
 
-                return parent::getFileContents($filename);
+                return parent::createTemporaryFile($content, $extension);
             }
         };
         $pdf->setTemporaryFolder($this->directory . '/first');
         $failure = null;
         try {
-            // The inline attachment is saved to a temporary file before the URL fails.
-            $pdf->getOutputFromHtml('<h1>Test</h1>', ['attachment' => ['content', 'https://example.test/missing.txt']]);
-        } catch (CouldNotReadFileContentException $exception) {
+            // The first attachment is saved to a temporary file before the second fails.
+            $pdf->getOutputFromHtml('<h1>Test</h1>', ['attachment' => ['content', 'fails']]);
+        } catch (\RuntimeException $exception) {
             $failure = $exception;
         }
-        $this->assertInstanceOf(CouldNotReadFileContentException::class, $failure);
+        $this->assertSame('Could not write the attachment.', $failure?->getMessage());
         $this->assertSame([], $pdf->getTemporaryFiles());
         $this->assertSame([], \glob($this->directory . '/first/*'));
     }

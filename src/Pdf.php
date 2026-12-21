@@ -153,7 +153,7 @@ class Pdf extends AbstractGenerator
             }
 
             if ('attachment' === $option || 'stylesheet' === $option) {
-                $handledOption = $this->handleArrayOptions($option, $value, $options['timeout'] ?? null);
+                $handledOption = $this->handleArrayOptions($option, $value);
                 if (\count($handledOption) > 0) {
                     $options[$option] = $handledOption;
                 }
@@ -164,12 +164,14 @@ class Pdf extends AbstractGenerator
     }
 
     /**
+     * Passes URLs with an allowed scheme and local files to WeasyPrint as they are,
+     * and saves any other value to a temporary file as inline content.
+     *
      * @param mixed $value
-     * @param mixed $timeout The WeasyPrint `timeout` option, applied to attachment downloads as well
      *
      * @return list<string>
      */
-    private function handleArrayOptions(string $option, $value, $timeout = null): array
+    private function handleArrayOptions(string $option, $value): array
     {
         if (!\is_array($value)) {
             $value = [$value];
@@ -180,47 +182,14 @@ class Pdf extends AbstractGenerator
             // is_file() on a stream wrapper (ftp://, phar://, ...) reaches the network before
             // the scheme allow-list applies: only plain paths and file:// URLs are probed.
             $isWrapper = \is_string($item) && \str_contains($item, '://') && 0 !== \stripos($item, 'file://');
-            $saveToTempFile = ($isWrapper || !$this->isFile($item)) && !$this->isOptionUrl($item);
-            $fetchUrlContent = 'attachment' === $option && $this->isOptionUrl($item);
-            if ($saveToTempFile || $fetchUrlContent) {
-                $fileContent = $fetchUrlContent ? $this->download($item, $timeout) : $item;
-                $returnOptions[] = $this->createTemporaryFile($fileContent, 'stylesheet' === $option ? 'css' : 'temp');
-            } else {
+            if ($this->isOptionUrl($item) || (!$isWrapper && $this->isFile($item))) {
                 $returnOptions[] = $item;
+            } else {
+                $returnOptions[] = $this->createTemporaryFile($item, 'stylesheet' === $option ? 'css' : 'temp');
             }
         }
 
         return $returnOptions;
-    }
-
-    /**
-     * Downloads an option URL within the WeasyPrint `timeout` option, like the
-     * requests WeasyPrint makes itself.
-     *
-     * @param mixed $timeout
-     */
-    private function download(string $url, $timeout): string
-    {
-        // shortcut: default_socket_timeout bounds each read, not the whole download or its size; switch to a stream with a deadline if slow-drip servers matter.
-        $seconds = self::toSeconds($timeout);
-        $previous = null !== $seconds ? \ini_set('default_socket_timeout', (string)$seconds) : false;
-        try {
-            return $this->getFileContents($url);
-        } finally {
-            if (false !== $previous) {
-                \ini_set('default_socket_timeout', $previous);
-            }
-        }
-    }
-
-    /**
-     * Converts a `timeout` option value to whole seconds; null when it sets no limit.
-     *
-     * @param mixed $timeout
-     */
-    private static function toSeconds($timeout): ?int
-    {
-        return \is_numeric($timeout) && $timeout > 0 ? \max(1, (int)$timeout) : null;
     }
 
     /**

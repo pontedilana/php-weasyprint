@@ -132,15 +132,16 @@ where it cannot reach internal services.
 
 ### Allowed URL schemes
 
-Options that accept URLs (e.g. `attachment`) may be fetched server-side by the library.
-To prevent SSRF and local file disclosure, only `http` and `https` URLs are fetched by
-default; a value with any other scheme is treated as inline content instead of being
-fetched. Local files keep working through their plain filesystem path.
+`stylesheet` and `attachment` values are URLs, local files or inline content. A URL
+with an allowed scheme, `http` or `https` by default, is passed to WeasyPrint, which
+fetches it under the same rules as the HTML (`allowed-protocols`, `no-http-redirects`,
+`timeout`). A value with any other scheme is treated as inline content and saved to a
+temporary file. Local files keep working through their plain filesystem path.
 
-If you need to fetch other schemes, pass an allow-list as the fourth constructor argument:
+If you need other schemes, pass an allow-list as the fourth constructor argument:
 
 ```php
-// Default: only http(s) URLs are fetched
+// Default: only http(s) URLs are passed to WeasyPrint
 $pdf = new Pdf('/usr/local/bin/weasyprint');
 $pdf->setOption('attachment', ['https://example.com/logo.png', '/path/to/local.png']);
 
@@ -177,7 +178,7 @@ timeout set with `setTimeout()` is not an option and is left unchanged.
 
 ### Temporary files
 
-Temporary HTML, generated output and inline or downloaded option files are cleaned
+Temporary HTML, generated output and inline option files are cleaned
 up when each generation call finishes, including on failure. Files supplied by
 the caller and the requested destination of `generate()` or `generateFromHtml()`
 remain available.

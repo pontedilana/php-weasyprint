@@ -280,12 +280,12 @@ empty. Previously, a failed process could be treated as successful if it left a
 non-empty output file. Callers must handle the exception instead of consuming a
 partial result.
 
-If an attachment URL cannot be read, the library now throws
-`Pontedilana\PhpWeasyPrint\Exception\CouldNotReadFileContentException` (a
-`RuntimeException`). Previously, if the application did not convert PHP warnings
-into exceptions, the failed read could produce an empty attachment. Handle this
-exception or correct the attachment URL before retrying. PHP stream warnings may
-still be emitted by the failed read.
+`attachment` URLs are no longer downloaded by the library: they are passed to
+WeasyPrint, which fetches them like `stylesheet` URLs and the resources of the
+HTML. WeasyPrint's `allowed-protocols`, `no-http-redirects`, `fail-on-http-errors`
+and `timeout` options apply to them. A URL that cannot be read no longer throws an
+exception from the library: set `fail-on-http-errors` to make the generation fail,
+otherwise WeasyPrint skips the attachment.
 
 ### Development tooling
 
