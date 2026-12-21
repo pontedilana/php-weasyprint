@@ -1,21 +1,20 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
-The format is based on [Keep a Changelog(https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.html).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 ### Added
 - Backed enums `Enum\PdfVariant`, `Enum\MediaType` and `Enum\PdfVersion` for the most common option values; `setOption()`/`setOptions()` and per-call options now accept a `BackedEnum` and convert it to its scalar value. `WeasyPrintOptionValues` derives its allow-list from `PdfVariant` (`PdfVersion` is a convenience only — WeasyPrint does not constrain `pdf-version`)
 - New `buildCommandArray()` and `checkBinary()` protected methods on `AbstractGenerator`
 - New `AbstractGenerator::getTimeout()` method returning the process timeout
-- New `Pdf::getVersion()` method returning the WeasyPrint version number (e.g. `70.0`, usable with `version_compare()`) and `Pdf::getInfo()` method returning the output of `weasyprint --info`
 
 ### Removed
 - **[BC break]** Drop support for PHP 7.4, 8.0, 8.1 and 8.2; the minimum required version is now PHP 8.3
 - **[BC break]** Drop support for Symfony 5.4 (end of life); supported `symfony/process` versions are now 6.4, 7.4 and 8.0
 - **[BC break]** Remove the deprecated WeasyPrint options `format` and `resolution`, which are no longer supported by WeasyPrint 60+ (PNG output and these options were removed upstream). Setting them now throws an `InvalidArgumentException`
-- **[BC break]** Remove the `info` and `version` options: WeasyPrint prints the requested information and exits without writing a PDF, so every generation using them failed. Setting them now throws an `InvalidArgumentException`; use the new `Pdf::getInfo()` and `Pdf::getVersion()` methods instead
+- **[BC break]** Remove the `info` and `version` options: WeasyPrint prints the requested information and exits without writing a PDF, so every generation using them failed. Setting them now throws an `InvalidArgumentException`; use `Pdf::getInfo()` and `Pdf::getVersion()`, added in 2.9.0, instead
 - **[BC break]** Remove `Exception\UnsupportedWeasyPrintVersionException`, which the library never threw
 - **[BC break]** Remove the protected `Pdf::$optionsWithContentCheck` property; inline `stylesheet` content is always saved with the `.css` extension
 
@@ -36,18 +35,18 @@ and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.
 - Upgrade development tooling to PHPUnit 12.5; this does not add a PHPUnit dependency to applications installing the library.
 
 ### Fixed
-- Release generator instances and their temporary files in long-running workers; cleanup tracks each file's original directory even after `setTemporaryFolder()` changes, and retries failed deletions.
+- Release generator instances and their temporary files in long-running workers; cleanup tracks each file's original directory even after `setTemporaryFolder()` changes, and retries failed deletions (the shutdown handler part also fixed in 2.9.1).
 - Reserve temporary files exclusively with random names and reject incomplete content writes.
 - Preserve existing output files when overwriting fails; generate to a sibling temporary file and replace the destination only after process and output checks succeed.
 - Preserve per-call `null` option overrides, and empty lists for repeatable options, without restoring instance defaults or creating empty attachments and stylesheets.
 - Reject every non-zero process exit code with `RuntimeException`, including failures with empty stderr; a non-empty partial output file is no longer returned as a successful result.
 - Accept an output directory created by a concurrent process between the existence check and `mkdir()`, instead of failing with "could not be created".
-- Stop probing `stylesheet` and `attachment` values that use a stream wrapper (`ftp://`, `phar://`, ...) with `is_file()`, which connected to the remote host before the scheme allow-list applied. Such values are now always treated as inline content unless their scheme is allowed; `file://` URLs and plain paths keep working.
+- Stop probing `stylesheet` and `attachment` values that use a stream wrapper (`ftp://`, `phar://`, ...) with `is_file()`, which connected to the remote host before the scheme allow-list applied. Such values are now always treated as inline content unless their scheme is allowed; plain paths keep working (GHSA-vmw3-jm66-62px, also fixed in 2.9.0).
 - Stop probing `stylesheet` and `attachment` values that are UNC paths (`\\host\share\file`, `//host/share/file`) with `is_file()`, which on Windows connected to the host over SMB and could expose the server's NTLM credentials. Such values are now treated as inline content (GHSA-cx6c-r9xv-pxr8, also fixed in 2.10.1).
 - Reject an output path that is a dangling symbolic link; WeasyPrint wrote through it, creating the file the link pointed to, for example where another local user had planted the link in a shared folder (GHSA-cx6c-r9xv-pxr8, also fixed in 2.10.1).
-- Keep the permissions of an existing output file when it is overwritten; the replacement was created with the default permissions, which could make a restricted file world-readable.
-- Create temporary HTML, output and option files with `0600` permissions, so other local users cannot read them in a shared temporary folder. A WeasyPrint binary that runs as a different user (e.g. a `sudo` or container wrapper) can no longer read them.
-- Log only the names of the configured environment variables, not their values, which may hold credentials.
+- Keep the permissions of an existing output file when it is overwritten; the replacement was created with the default permissions, which could make a restricted file world-readable (also fixed in 2.9.0).
+- Create temporary HTML, output and option files with `0600` permissions, so other local users cannot read them in a shared temporary folder. A WeasyPrint binary that runs as a different user (e.g. a `sudo` or container wrapper) can no longer read them (also fixed in 2.9.0).
+- Log only the names of the configured environment variables, not their values, which may hold credentials (also fixed in 2.9.0).
 - Accept relative output filenames containing a colon, such as `2026-11-23T10:00.pdf` or `report:v2.pdf`; they were read as an unsupported scheme. Only `scheme://` and `data:`, the prefixes that select a PHP stream wrapper, count as a scheme now.
 - Pass `file://` output destinations to WeasyPrint as plain paths; WeasyPrint read the scheme as part of the filename and failed. A `file://` URL must hold an absolute path (`file:///path/to/file.pdf`); other forms throw an `InvalidArgumentException`.
 - Reject non-boolean values for boolean options (`quiet`, `pdf-forms`, ...) as soon as they are set, so a string value can no longer add WeasyPrint arguments such as `--attachment` (GHSA-c8gw-73m2-px9r, also fixed in 2.9.1)
