@@ -642,6 +642,16 @@ class PdfTest extends TestCase
         $this->assertFalse($method->invoke($pdf, 'php://filter/resource=/etc/passwd'));
     }
 
+    public function testAllowedSchemesIgnoreCase(): void
+    {
+        $pdf = new Pdf('weasyprint', [], null, ['HTTPS']);
+        $method = new \ReflectionMethod($pdf, 'isOptionUrl');
+
+        $this->assertTrue($method->invoke($pdf, 'https://example.com/style.css'));
+        $this->assertTrue($method->invoke($pdf, 'HTTPS://example.com/style.css'));
+        $this->assertFalse($method->invoke($pdf, 'http://example.com/style.css'));
+    }
+
     public function testAttachmentWithDisallowedSchemeIsTreatedAsContentNotFetched(): void
     {
         $pdf = new PdfSpy();

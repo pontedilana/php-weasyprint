@@ -73,7 +73,8 @@ class Pdf extends AbstractGenerator
         $this->setDefaultExtension('pdf');
 
         if (null !== $allowedSchemes) {
-            $this->allowedSchemes = $allowedSchemes;
+            // isOptionUrl() compares lowercase schemes, so 'HTTPS' would never match.
+            $this->allowedSchemes = \array_map('\\strtolower', $allowedSchemes);
         }
 
         parent::__construct($binary, $options, $env);

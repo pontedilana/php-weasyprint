@@ -51,6 +51,7 @@ and this project adheres to [Semantic Versioning(https://semver.org/spec/v2.0.0.
 - Accept relative output filenames containing a colon, such as `2026-11-23T10:00.pdf` or `report:v2.pdf`; they were read as an unsupported scheme. Only `scheme://` and `data:`, the prefixes that select a PHP stream wrapper, count as a scheme now.
 - Pass `file://` output destinations to WeasyPrint as plain paths; WeasyPrint read the scheme as part of the filename and failed. A `file://` URL must hold an absolute path (`file:///path/to/file.pdf`); other forms throw an `InvalidArgumentException`.
 - Reject non-boolean values for boolean options (`quiet`, `pdf-forms`, ...) as soon as they are set, so a string value can no longer add WeasyPrint arguments such as `--attachment` (GHSA-c8gw-73m2-px9r, also fixed in 2.9.1)
+- Match the allowed URL schemes given to the `Pdf` constructor without regard to case; an uppercase scheme such as `HTTPS` never matched, so its URLs were saved as inline content
 
 ## 2.10.1 - 2026-12-21
 ### Security
