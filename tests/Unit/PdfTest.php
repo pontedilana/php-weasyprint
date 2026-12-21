@@ -161,14 +161,14 @@ class PdfTest extends TestCase
                 '/' . $q . 'emptyBinary' . $q . ' --stylesheet ' . $q . '.*\.css' . $q . ' --timeout \d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
             ],
 
-            '6 - save the content of the given attachment URL to a file and pass that filename' => [
-                ['attachment' => 'https://www.google.com/favicon.ico'],
-                '/' . $q . 'emptyBinary' . $q . ' --attachment ' . $q . '.*php_weasyprint.*\.temp' . $q . ' --timeout \d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
+            '6 - pass an attachment URL to WeasyPrint' => [
+                ['attachment' => 'https://example.test/attachment.txt'],
+                '/' . $q . 'emptyBinary' . $q . ' --attachment ' . $q . 'https:\/\/example\.test\/attachment\.txt' . $q . ' --timeout \d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
             ],
 
-            '7 - save the content of multiple attachments URL to files and pass those filenames' => [
-                ['attachment' => ['https://www.google.com/favicon.ico', 'https://github.githubassets.com/favicons/favicon.svg']],
-                '/' . $q . 'emptyBinary' . $q . ' --attachment ' . $q . '.*php_weasyprint.*\.temp' . $q . ' --attachment ' . $q . '.*php_weasyprint.*\.temp' . $q . ' --timeout \d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
+            '7 - pass multiple attachment URLs to WeasyPrint' => [
+                ['attachment' => ['https://example.test/one.txt', 'HTTP://example.test/two.txt']],
+                '/' . $q . 'emptyBinary' . $q . ' --attachment ' . $q . 'https:\/\/example\.test\/one\.txt' . $q . ' --attachment ' . $q . 'HTTP:\/\/example\.test\/two\.txt' . $q . ' --timeout \d* ' . $q . '.*\.html' . $q . ' ' . $q . '.*\.pdf' . $q . '/',
             ],
 
             '8 - set integer, string, and boolean options' => [
@@ -683,13 +683,59 @@ class PdfTest extends TestCase
         (\PHP_VERSION_ID < 80100) && $method->setAccessible(true);
         $stylesheet = __DIR__ . '/../Fixture/style1.css';
 
-        /** @var list<string> $result */
-        $result = $method->invoke($pdf, 'stylesheet', ['ftp://example.com/style.css', 'PHAR://archive.phar/style.css', 'file://' . $stylesheet, $stylesheet]);
+        $values = [
+            'ftp://example.com/style.css',
+            'PHAR://archive.phar/style.css',
+            'File://' . $stylesheet,
+            '\\\\example.test\\share\\style.css',
+            '//example.test/share/style.css',
+        ];
 
-        $this->assertSame(['file://' . $stylesheet, $stylesheet], $pdf->probed);
-        $this->assertStringEqualsFile($result[0], 'ftp://example.com/style.css');
-        $this->assertStringEqualsFile($result[1], 'PHAR://archive.phar/style.css');
-        $this->assertSame('file://' . $stylesheet, $result[2]);
-        $this->assertSame($stylesheet, $result[3]);
+        /** @var list<string> $result */
+        $result = $method->invoke($pdf, 'attachment', \array_merge($values, [$stylesheet]));
+
+        // is_file() would connect to the host of a wrapper or UNC path (on Windows, over
+        // SMB), and a file:// URL passed through would let WeasyPrint attach any local file.
+        $this->assertSame([$stylesheet], $pdf->probed);
+        foreach ($values as $i => $value) {
+            $this->assertStringEqualsFile($result[$i], $value);
+        }
+        $this->assertSame($stylesheet, $result[5]);
+    }
+
+    /**
+     * @covers \Pontedilana\PhpWeasyPrint\Pdf::handleArrayOptions
+     */
+    public function testFileUrlsArePassedThroughOnlyWhenAllowed(): void
+    {
+        $local = 'file://' . \realpath(__DIR__ . '/../Fixture/style1.css');
+        $pdf = new Pdf('emptyBinary', [], null, ['https', 'file']);
+        $method = new \ReflectionMethod($pdf, 'handleArrayOptions');
+        (\PHP_VERSION_ID < 80100) && $method->setAccessible(true);
+
+        $this->assertSame([$local], $method->invoke($pdf, 'attachment', $local));
+    }
+
+    /**
+     * @covers \Pontedilana\PhpWeasyPrint\AbstractGenerator::prepareOutput
+     */
+    public function testGenerationRejectsADanglingLinkAsOutput(): void
+    {
+        $directory = \sys_get_temp_dir() . '/php_weasyprint_link_' . \bin2hex(\random_bytes(4));
+        \mkdir($directory);
+        $output = $directory . '/link.pdf';
+        $target = $directory . '/target.pdf';
+        \symlink($target, $output);
+
+        try {
+            (new PdfSpy())->generateFromHtml('<h1>Test</h1>', $output, [], true);
+            $this->fail('A dangling link must be rejected.');
+        } catch (\InvalidArgumentException $exception) {
+            $this->assertStringContainsString('it is a link', $exception->getMessage());
+        } finally {
+            \unlink($output);
+            \rmdir($directory);
+        }
+        $this->assertFileDoesNotExist($target);
     }
 }

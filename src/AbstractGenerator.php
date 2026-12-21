@@ -305,6 +305,9 @@ abstract class AbstractGenerator implements GeneratorInterface, LoggerAwareInter
             if (!$this->unlink($filename)) {
                 throw new \RuntimeException(\sprintf('Could not delete already existing output file \'%s\'.', $filename));
             }
+        } elseif (\is_link($filename)) {
+            // A dangling link: WeasyPrint would create the file it points to.
+            throw new \InvalidArgumentException(\sprintf('The output file \'%s\' already exists and it is a link.', $filename));
         } elseif (!$this->isDir($directory) && !$this->mkdir($directory)) {
             throw new \RuntimeException(\sprintf('The output file\'s directory \'%s\' could not be created.', $directory));
         }

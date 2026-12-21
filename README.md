@@ -81,17 +81,38 @@ repeatable option. Since 2.10, a value 3.0 will reject, such as
 `false` to turn off `timeout` or `'300.0'` for `dpi`, triggers a silenced
 `E_USER_DEPRECATED` you can log to find it.
 
+### Untrusted input
+
+WeasyPrint reads every file and URL it is given and embeds what it reads in the PDF.
+Never pass a user's value unchecked to:
+
+- the HTML, or the input of `generate()` and `getOutput()`: WeasyPrint fetches every
+  resource the HTML refers to, including `file://` URLs and hosts on your internal
+  network. With WeasyPrint 67 or later, restrict them with
+  `$pdf->setOption('allowed-protocols', 'http,https,data')`;
+- the output path: it decides where the PDF is written;
+- `stylesheet` and `attachment`: a value naming an existing local file is read and,
+  for `attachment`, embedded in the PDF; an `http` or `https` value is fetched by
+  WeasyPrint from any host it can reach;
+- `xmp-metadata`, `base-url`, `allowed-protocols` and `cache-folder`: they name files
+  WeasyPrint reads or writes, or change which resources it loads.
+
+Exception messages and logs hold the command and its option values: show them to
+developers, not to users.
+
 ### Allowed URL schemes
 
-Options that accept URLs (e.g. `attachment`) may be fetched server-side by the library.
-To prevent SSRF and local file disclosure, only `http` and `https` URLs are fetched by
-default; a value with any other scheme is treated as inline content instead of being
-fetched. Local files keep working through their plain filesystem path.
+`stylesheet` and `attachment` values are URLs, local files or inline content. A URL
+with an allowed scheme, `http` or `https` by default, is passed to WeasyPrint, which
+fetches it under the same rules as the HTML (`allowed-protocols`, `no-http-redirects`,
+`timeout`). A value with any other scheme is treated as inline content and saved to a
+temporary file; this includes `file://` URLs unless you allow the `file` scheme.
+Local files keep working through their plain filesystem path.
 
-If you need to fetch other schemes, pass an allow-list as the fourth constructor argument:
+If you need other schemes, pass an allow-list as the fourth constructor argument:
 
 ```php
-// Default: only http(s) URLs are fetched
+// Default: only http(s) URLs are passed to WeasyPrint
 $pdf = new Pdf('/usr/local/bin/weasyprint');
 $pdf->setOption('attachment', ['https://example.com/logo.png', '/path/to/local.png']);
 
