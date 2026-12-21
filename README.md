@@ -136,7 +136,8 @@ where it cannot reach internal services.
 with an allowed scheme, `http` or `https` by default, is passed to WeasyPrint, which
 fetches it under the same rules as the HTML (`allowed-protocols`, `no-http-redirects`,
 `timeout`). A value with any other scheme is treated as inline content and saved to a
-temporary file. Local files keep working through their plain filesystem path.
+temporary file; this includes `file://` URLs unless you allow the `file` scheme.
+Local files keep working through their plain filesystem path.
 
 If you need other schemes, pass an allow-list as the fourth constructor argument:
 

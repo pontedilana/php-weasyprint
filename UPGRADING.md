@@ -280,6 +280,10 @@ empty. Previously, a failed process could be treated as successful if it left a
 non-empty output file. Callers must handle the exception instead of consuming a
 partial result.
 
+`file://` values of `stylesheet` and `attachment` are now treated as inline content,
+like any other scheme missing from the allowed schemes. Pass the plain path
+instead (`/path/to/style.css`), or add `file` to the allowed schemes.
+
 `attachment` URLs are no longer downloaded by the library: they are passed to
 WeasyPrint, which fetches them like `stylesheet` URLs and the resources of the
 HTML. WeasyPrint's `allowed-protocols`, `no-http-redirects`, `fail-on-http-errors`

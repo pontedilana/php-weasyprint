@@ -179,10 +179,10 @@ class Pdf extends AbstractGenerator
 
         $returnOptions = [];
         foreach ($value as $item) {
-            // is_file() on a stream wrapper (ftp://, phar://, ...) reaches the network before
-            // the scheme allow-list applies: only plain paths and file:// URLs are probed.
-            $isWrapper = \is_string($item) && \str_contains($item, '://') && 0 !== \stripos($item, 'file://');
-            if ($this->isOptionUrl($item) || (!$isWrapper && $this->isFile($item))) {
+            // Only plain paths are probed: is_file() on a stream wrapper (ftp://, phar://, ...)
+            // reaches the network, and a file:// URL would bypass the scheme allow-list.
+            $isUrl = \is_string($item) && \str_contains($item, '://');
+            if ($this->isOptionUrl($item) || (!$isUrl && $this->isFile($item))) {
                 $returnOptions[] = $item;
             } else {
                 $returnOptions[] = $this->createTemporaryFile($item, 'stylesheet' === $option ? 'css' : 'temp');

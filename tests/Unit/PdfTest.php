@@ -674,14 +674,24 @@ class PdfTest extends TestCase
         $method = new \ReflectionMethod($pdf, 'handleArrayOptions');
 
         $payload = 'ftp://example.test/secret';
-        $local = 'file://' . __DIR__ . '/../Fixture/style1.css';
+        $local = 'File://' . __DIR__ . '/../Fixture/style1.css';
 
         /** @var list<string> $result */
-        $result = $method->invoke($pdf, 'stylesheet', [$payload, $local]);
+        $result = $method->invoke($pdf, 'attachment', [$payload, $local]);
 
-        // is_file('ftp://...') would open a connection to the host.
-        $this->assertSame([$local], $pdf->probed);
+        // is_file('ftp://...') would open a connection to the host, and a file:// URL
+        // passed through would let WeasyPrint attach any local file.
+        $this->assertSame([], $pdf->probed);
         $this->assertStringEqualsFile($result[0], $payload);
-        $this->assertSame($local, $result[1]);
+        $this->assertStringEqualsFile($result[1], $local);
+    }
+
+    public function testFileUrlsArePassedThroughOnlyWhenAllowed(): void
+    {
+        $local = 'file://' . \realpath(__DIR__ . '/../Fixture/style1.css');
+        $pdf = new Pdf('emptyBinary', [], null, ['https', 'file']);
+        $method = new \ReflectionMethod($pdf, 'handleArrayOptions');
+
+        $this->assertSame([$local], $method->invoke($pdf, 'attachment', $local));
     }
 }
