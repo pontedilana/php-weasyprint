@@ -253,6 +253,28 @@ class TemporaryFilesTest extends TestCase
         $this->assertSame([], $pdf->getTemporaryFiles());
     }
 
+    public function testGenerationRejectsADanglingLinkAsOutput(): void
+    {
+        $output = $this->directory . '/link.pdf';
+        $target = $this->directory . '/target.pdf';
+        \symlink($target, $output);
+        $pdf = new PdfSpy();
+
+        try {
+            $pdf->generateFromHtml('<h1>Test</h1>', $output, [], true);
+            $this->fail('A dangling link must be rejected.');
+        } catch (\InvalidArgumentException $exception) {
+            $this->assertStringContainsString('it is a link', $exception->getMessage());
+        }
+        $this->assertFileDoesNotExist($target);
+
+        // A link to an existing file is replaced, not followed.
+        \file_put_contents($target, 'kept');
+        $pdf->generateFromHtml('<h1>Test</h1>', $output, [], true);
+        $this->assertFalse(\is_link($output));
+        $this->assertStringEqualsFile($target, 'kept');
+    }
+
     private function createFile(Pdf $pdf, ?string $content): string
     {
         return (new \ReflectionMethod($pdf, 'createTemporaryFile'))->invoke($pdf, $content, 'html');
