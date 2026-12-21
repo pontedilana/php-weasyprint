@@ -3,23 +3,61 @@
 namespace Pontedilana\PhpWeasyPrint;
 
 /**
- * Use this class to transform a html/an url to a pdf.
+ * Converts an HTML document to a PDF.
  *
  * @author  Manuel Dalla Lana <manuel@pontedilana.it>
  */
 class Pdf extends AbstractGenerator
 {
     /**
-     * @var array<string, string>
+     * Default WeasyPrint `timeout` option: seconds allowed for each HTTP request.
+     * The process itself is bounded separately, by setTimeout().
      */
-    protected array $optionsWithContentCheck = [];
+    public const DEFAULT_REQUEST_TIMEOUT = 10;
 
     /**
-     * URL schemes the library is allowed to fetch server-side for options that
-     * accept URLs (e.g. `attachment`). Restricting these prevents SSRF and local
-     * file disclosure (file://, php://, ftp://, ...) through an attacker-controlled
-     * option value: a URL with a non-allowed scheme is treated as inline content
-     * instead of being fetched.
+     * WeasyPrint options and how each one takes its value.
+     */
+    private const OPTIONS = [
+        'encoding' => OptionType::Value,
+        'stylesheet' => OptionType::Repeatable,
+        'media-type' => OptionType::Value,
+        'base-url' => OptionType::Value,
+        'attachment' => OptionType::Repeatable,
+        'presentational-hints' => OptionType::Flag,
+        'pdf-identifier' => OptionType::Value, // added in WeasyPrint 56.0b1
+        'pdf-variant' => OptionType::Value, // added in WeasyPrint 56.0b1
+        'pdf-version' => OptionType::Value, // added in WeasyPrint 56.0b1
+        'pdf-forms' => OptionType::Flag, // added in WeasyPrint 58.0b1
+        'pdf-tags' => OptionType::Flag, // added in WeasyPrint 66.0
+        'custom-metadata' => OptionType::Flag, // added in WeasyPrint 56.0b1
+        'uncompressed-pdf' => OptionType::Flag, // added in WeasyPrint 59.0b1
+        'full-fonts' => OptionType::Flag, // added in WeasyPrint 59.0b1
+        'hinting' => OptionType::Flag, // added in WeasyPrint 59.0b1
+        'dpi' => OptionType::Integer, // added in WeasyPrint 59.0b1
+        'jpeg-quality' => OptionType::Integer, // added in WeasyPrint 59.0b1
+        'optimize-images' => OptionType::Flag, // no longer deprecated in WeasyPrint 59.0b1
+        'cache-folder' => OptionType::Value, // added in WeasyPrint 59.0b1
+        'timeout' => OptionType::Integer, // added in WeasyPrint 60.0
+        'srgb' => OptionType::Flag, // added in WeasyPrint 63.0, replaced by output-intent in 69.0
+        'output-intent' => OptionType::Value, // added in WeasyPrint 69.0
+        'allowed-protocols' => OptionType::Value, // added in WeasyPrint 67.0
+        'attachment-relationship' => OptionType::Repeatable, // added in WeasyPrint 68.0
+        'xmp-metadata' => OptionType::Repeatable, // added in WeasyPrint 68.0
+        'optimize-size' => OptionType::Repeatable, // deprecated in WeasyPrint 59, removed in 61
+        'quiet' => OptionType::Flag,
+        'verbose' => OptionType::Flag,
+        'debug' => OptionType::Flag,
+        'no-http-redirects' => OptionType::Flag, // added in WeasyPrint 68.0
+        'fail-on-http-errors' => OptionType::Flag, // added in WeasyPrint 68.0
+    ];
+
+    /**
+     * URL schemes passed to WeasyPrint as URLs, which it then fetches, for the
+     * `stylesheet` and `attachment` options. Restricting these prevents SSRF and
+     * local file disclosure (file://, php://, ftp://, ...) through an
+     * attacker-controlled option value: a URL with a non-allowed scheme is saved
+     * as inline content instead.
      *
      * @var list<string>
      */
@@ -33,10 +71,10 @@ class Pdf extends AbstractGenerator
     public function __construct(?string $binary = null, array $options = [], ?array $env = null, ?array $allowedSchemes = null)
     {
         $this->setDefaultExtension('pdf');
-        $this->setOptionsWithContentCheck();
 
         if (null !== $allowedSchemes) {
-            $this->allowedSchemes = $allowedSchemes;
+            // isOptionUrl() compares lowercase schemes, so 'HTTPS' would never match.
+            $this->allowedSchemes = \array_map('\\strtolower', $allowedSchemes);
         }
 
         parent::__construct($binary, $options, $env);
@@ -47,25 +85,59 @@ class Pdf extends AbstractGenerator
      */
     public function generate(string $input, string $output, array $options = [], bool $overwrite = false): void
     {
-        $options = $this->handleOptions($this->mergeOptions($options));
+        $existingFiles = $this->getTemporaryFiles();
+        try {
+            $options = $this->handleOptions($this->mergeOptions($options));
 
-        parent::generate($input, $output, $options, $overwrite);
+            parent::generate($input, $output, $options, $overwrite);
+        } finally {
+            $this->removeTemporaryFilesAfter($existingFiles);
+        }
     }
 
-    public function setTimeout(?int $timeout): self
+    /**
+     * Returns the WeasyPrint version number, e.g. "70.0", in a form suitable
+     * for version_compare().
+     *
+     * @throws \RuntimeException if the binary is not executable, the process fails or its output holds no version number
+     */
+    public function getVersion(): string
     {
-        parent::setTimeout($timeout);
-        $this->setOption('timeout', $timeout);
+        $output = $this->getBinaryOutput('--version');
+        if (1 !== \preg_match('/\d+\.\d+\S*/', $output, $matches)) {
+            throw new \RuntimeException(\sprintf("Could not read the WeasyPrint version from '%s'.", $output));
+        }
 
-        return $this;
+        return $matches[0];
     }
 
-    public function disableTimeout(): self
+    /**
+     * Returns the output of `weasyprint --info`: system, WeasyPrint, Python and
+     * library versions, one per line.
+     *
+     * @throws \RuntimeException if the binary is not executable or the process fails
+     */
+    public function getInfo(): string
     {
-        parent::disableTimeout();
-        $this->setOption('timeout', null);
+        return $this->getBinaryOutput('--info');
+    }
 
-        return $this;
+    /**
+     * Runs the binary with a flag that prints information and exits without
+     * generating a document.
+     */
+    private function getBinaryOutput(string $flag): string
+    {
+        $binary = $this->getBinary();
+        if (null === $binary) {
+            throw new \LogicException('You must define a binary prior to conversion.');
+        }
+
+        $command = $this->getEscapedBinary($binary) . ' ' . $flag;
+        [$status, $stdout, $stderr] = $this->executeCommand([$binary, $flag]);
+        $this->checkProcessStatus($status, $stdout, $stderr, $command);
+
+        return \trim($stdout);
     }
 
     /**
@@ -77,8 +149,7 @@ class Pdf extends AbstractGenerator
     {
         foreach ($options as $option => $value) {
             if (null === $value) {
-                unset($options[$option]);
-
+                // Preserve explicit overrides when the parent merges instance options.
                 continue;
             }
 
@@ -94,6 +165,9 @@ class Pdf extends AbstractGenerator
     }
 
     /**
+     * Passes URLs with an allowed scheme and local files to WeasyPrint as they are,
+     * and saves any other value to a temporary file as inline content.
+     *
      * @param mixed $value
      *
      * @return list<string>
@@ -106,16 +180,14 @@ class Pdf extends AbstractGenerator
 
         $returnOptions = [];
         foreach ($value as $item) {
-            $saveToTempFile = !$this->isFile($item) && !$this->isOptionUrl($item);
-            $fetchUrlContent = 'attachment' === $option && $this->isOptionUrl($item);
-            if ($saveToTempFile || $fetchUrlContent) {
-                $fileContent = $fetchUrlContent ? \file_get_contents($item) : $item;
-                $returnOptions[] = $this->createTemporaryFile(
-                    $fileContent,
-                    $this->optionsWithContentCheck[$option] ?? 'temp'
-                );
-            } else {
+            // Only local paths are probed: is_file() on a stream wrapper (ftp://, phar://, ...)
+            // or a UNC path (\\host\share) reaches the network, and a file:// URL would bypass
+            // the scheme allow-list.
+            $isRemote = \is_string($item) && (\str_contains($item, '://') || \str_starts_with($item, '\\\\') || \str_starts_with($item, '//'));
+            if ($this->isOptionUrl($item) || (!$isRemote && $this->isFile($item))) {
                 $returnOptions[] = $item;
+            } else {
+                $returnOptions[] = $this->createTemporaryFile($item, 'stylesheet' === $option ? 'css' : 'temp');
             }
         }
 
@@ -123,7 +195,7 @@ class Pdf extends AbstractGenerator
     }
 
     /**
-     * Convert option content or url to file if it is needed.
+     * Checks whether the option value is a URL with an allowed scheme.
      *
      * @param mixed $option
      */
@@ -136,100 +208,88 @@ class Pdf extends AbstractGenerator
             && \in_array(\strtolower($url['scheme']), $this->allowedSchemes, true);
     }
 
+    /**
+     * Validates an option value against the option type, then against the
+     * WeasyPrint allow-list of constrained values. Null turns any option off.
+     *
+     * @param bool|int|string|array|null $value
+     *
+     * @throws \InvalidArgumentException if the value is not allowed for the option
+     */
+    protected function validateOptionValue(string $name, $value): void
+    {
+        if (null === $value) {
+            return;
+        }
+
+        // A value WeasyPrint does not expect, such as a string after a flag, would be read as another argument.
+        $expected = match (self::OPTIONS[$name] ?? null) {
+            OptionType::Flag => \is_bool($value) ? null : 'bool',
+            OptionType::Value => \is_string($value) || \is_int($value) || \is_float($value) ? null : 'a string, a number',
+            // A cast would silently turn '1e30', 0.5, NAN or more than 18 digits into another number.
+            OptionType::Integer => \is_int($value) || (\is_string($value) && 1 === \preg_match('/\A\d{1,18}\z/', $value)) ? null : 'an integer',
+            OptionType::Repeatable => \is_string($value) || (\is_array($value) && \array_is_list($value) && \array_filter($value, '\\is_string') === $value) ? null : 'a string, a list of strings',
+            null => null,
+        };
+        if (null !== $expected) {
+            throw new \InvalidArgumentException(\sprintf("The option '%s' accepts only %s or null.", $name, $expected));
+        }
+
+        if (\is_bool($value)) {
+            return;
+        }
+
+        $values = \is_array($value) ? $value : [$value];
+
+        foreach ($values as $item) {
+            if (!WeasyPrintOptionValues::isAllowed($name, $item)) {
+                throw new \InvalidArgumentException(\sprintf("The value '%s' is not allowed for option '%s'. Allowed values: '%s'.", (string)$item, $name, \implode("', '", WeasyPrintOptionValues::getAllowedValues($name))));
+            }
+        }
+    }
+
     protected function configure(): void
     {
-        $this->addOptions([
-            // Global options
-            'encoding' => null,
-            'stylesheet' => [], // repeatable
-            'media-type' => null,
-            'base-url' => null,
-            'attachment' => [], // repeatable
-            'presentational-hints' => null,
-            'pdf-identifier' => null, // added in WeasyPrint 56.0b1
-            'pdf-variant' => null, // added in WeasyPrint 56.0b1
-            'pdf-version' => null, // added in WeasyPrint 56.0b1
-            'pdf-forms' => null, // added in WeasyPrint 58.0b1
-            'pdf-tags' => null, // added in WeasyPrint 66.0
-            'custom-metadata' => null, // added in WeasyPrint 56.0b1
-            'uncompressed-pdf' => null, // added in WeasyPrint 59.0b1
-            'full-fonts' => null, // added in WeasyPrint 59.0b1
-            'hinting' => null, // added in WeasyPrint 59.0b1
-            'dpi' => null, // added in WeasyPrint 59.0b1
-            'jpeg-quality' => null, // added in WeasyPrint 59.0b1
-            'optimize-images' => null, // no longer deprecated in WeasyPrint 59.0b1
-            'cache-folder' => null, // added in WeasyPrint 59.0b1
-            'timeout' => null, // added in WeasyPrint 60.0
-            'srgb' => null, // added in WeasyPrint 63.0, replaced by output-intent in 69.0
-            'output-intent' => null, // added in WeasyPrint 69.0
-            'allowed-protocols' => null, // added in WeasyPrint 67.0
-            'attachment-relationship' => null, // added in WeasyPrint 68.0
-            'xmp-metadata' => null, // added in WeasyPrint 68.0
-            'info' => null,
-            'quiet' => null,
-            'verbose' => null,
-            'debug' => null,
-            'version' => null,
-            'no-http-redirects' => null,
-            'fail-on-http-errors' => null,
-            // Deprecated
-            'format' => null, // deprecated in WeasyPrint 53.0b2
-            'resolution' => null, // deprecated - png only
-            'optimize-size' => null, // added in WeasyPrint 53.0b2, deprecated in 59.0b1
-        ]);
+        foreach (self::OPTIONS as $name => $type) {
+            $this->addOption($name, match (true) {
+                OptionType::Repeatable === $type => [],
+                'timeout' === $name => self::DEFAULT_REQUEST_TIMEOUT,
+                default => null,
+            });
+        }
     }
 
     /**
-     * Builds the command string.
+     * @param array<string, bool|int|string|array|null> $options
      *
-     * @param string                                    $binary  The binary path/name
-     * @param string                                    $input   Url or file location of the page to process
-     * @param string                                    $output  File location to the pdf-or-image-to-be
-     * @param array<string, bool|int|string|array|null> $options An array of options
+     * @return list<string>
      */
-    protected function buildCommand(string $binary, string $input, string $output, array $options = []): string
+    protected function buildCommandArray(string $binary, string $input, string $output, array $options = []): array
     {
-        $command = $this->getEscapedBinary($binary);
+        return parent::buildCommandArray($binary, $input, $output, $this->normalizeNumericOptions($options));
+    }
 
-        foreach ($options as $key => $option) {
-            if (null === $option || false === $option) {
-                continue;
-            }
-
-            if (true === $option) {
-                $command .= ' --' . $key;
-                continue;
-            }
-
-            if (\is_array($option)) {
-                foreach ($option as $v) {
-                    $command .= ' --' . $key . ' ' . \escapeshellarg($v);
-                }
-            } else {
-                switch ($key) {
-                    case 'format':
-                        $command .= ' --' . $key . ' ' . $option;
-                        break;
-                    case 'dpi':
-                    case 'jpeg-quality':
-                    case 'resolution':
-                    case 'timeout':
-                        $command .= ' --' . $key . ' ' . (int)$option;
-                        break;
-                    default:
-                        $command .= ' --' . $key . ' ' . \escapeshellarg((string)$option);
-                        break;
-                }
+    /**
+     * @param array<string, bool|int|string|array|null> $options
+     *
+     * @return array<string, bool|int|string|array|null>
+     */
+    private function normalizeNumericOptions(array $options): array
+    {
+        foreach ($options as $name => $value) {
+            if (null !== $value && OptionType::Integer === (self::OPTIONS[$name] ?? null)) {
+                $options[$name] = (int)$value;
             }
         }
 
-        return $command . (' ' . \escapeshellarg($input) . ' ' . \escapeshellarg($output));
+        return $options;
     }
 
-    private function setOptionsWithContentCheck(): void
+    /**
+     * @param array<string, bool|int|string|array|null> $options
+     */
+    protected function buildCommand(string $binary, string $input, string $output, array $options = []): string
     {
-        $this->optionsWithContentCheck = [
-            'stylesheet' => 'css',
-        ];
+        return parent::buildCommand($binary, $input, $output, $this->normalizeNumericOptions($options));
     }
 }

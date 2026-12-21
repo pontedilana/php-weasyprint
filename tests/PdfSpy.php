@@ -18,23 +18,18 @@ class PdfSpy extends Pdf
         return $this->lastCommand;
     }
 
-    public function getOutput($input, array $options = []): string
-    {
-        $filename = $this->createTemporaryFile(null, $this->getDefaultExtension());
-        $this->generate($input, $filename, $options, true);
-
-        return 'output';
-    }
-
-    protected function getEscapedBinary(string $binary): string
+    protected function checkBinary(string $binary): void
     {
         // 'emptyBinary' is a stub, not a real file: skip the executable check in the spy.
-        return \escapeshellarg($binary);
     }
 
-    protected function executeCommand(string $command): array
+    /**
+     * @param list<string> $command
+     */
+    protected function executeCommand(array $command): array
     {
-        $this->lastCommand = $command;
+        $this->lastCommand = \implode(' ', $command);
+        \file_put_contents($command[\count($command) - 1], 'output');
 
         return [0, 'output', 'errorOutput'];
     }

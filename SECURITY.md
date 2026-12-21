@@ -2,11 +2,12 @@
 
 ## Supported Versions
 
-We only provide security updates for the latest 2.x release line.
+We provide security updates for the latest 3.x release. The 2.x release line, for projects that cannot run PHP 8.3 yet, receives security fixes only.
 
 | Version | Supported |
 | ------- | --------- |
-| 2.x     | :white_check_mark: |
+| 3.x     | :white_check_mark: |
+| 2.x     | :white_check_mark: security fixes only |
 | < 2.0   | :x: |
 
 ## Reporting a Vulnerability
